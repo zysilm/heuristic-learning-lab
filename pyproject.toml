@@ -2,6 +2,14 @@
 name = "hl-lab"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["numpy==2.2.6","mujoco==3.15.0"]
+dependencies = [
+    "numpy==2.2.6",
+    "mujoco==3.15.0",
+    "pillow>=10.1",
+]
 [tool.uv]
 package = false
+
+# Only these reviewed installers run during an untargeted ./hl setup.
+[tool.hl-lab]
+auto_prepare = ["hand"]

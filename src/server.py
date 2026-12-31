@@ -1,12 +1,12 @@
 import json
+import os
 import re
 import time
-from urllib.parse import urlsplit, parse_qs
-import os
-from . import media
-from . import inspector
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from . import inspector, media, playgrounds
 from . import runtime as lab
 
 
@@ -70,7 +70,12 @@ class Handler(BaseHTTPRequestHandler):
                     lab.DATA / "sessions" / item["project"] / item["id"]
                 )
             snapshot = json.dumps(
-                dict(projects=lab.projects(), sessions=sessions),
+                {
+                    "projects": lab.projects(),
+                    "sessions": sessions,
+                    "parallel": True,
+                    "interfaceOptions": True,
+                },
                 ensure_ascii=False,
             )
             if snapshot != previous:
@@ -85,6 +90,69 @@ class Handler(BaseHTTPRequestHandler):
             heartbeat = time.monotonic() + 12
             time.sleep(1)
 
+    def log_request(self, code="-", size="-"):
+        # Playground URLs include a private per-view capability.
+        if not getattr(self, "path", "").startswith("/playground/"):
+            super().log_request(code, size)
+
+    def playground(self, target):
+        match = re.fullmatch(r"/playground/([a-zA-Z0-9_-]{32})/(.*)", target.path)
+        if (
+            not self.local()
+            or not match
+            or self.headers.get("Origin") not in (None, "null")
+        ):
+            return self.send_error(403)
+        if self.command == "POST" and self.headers.get("Origin") != "null":
+            return self.send_error(403)
+        token, path = match.groups()
+        try:
+            if self.command == "OPTIONS":
+                code, mime, body = 204, "text/plain", b""
+            else:
+                size = int(self.headers.get("Content-Length", 0))
+                if not 0 <= size <= playgrounds.MAX_BODY:
+                    raise ValueError("Invalid request size")
+                code, mime, body = playgrounds.request(
+                    token,
+                    self.command,
+                    path,
+                    target.query,
+                    self.headers.get("Content-Type", ""),
+                    self.rfile.read(size),
+                )
+        except (ValueError, OSError) as exc:
+            code = 404 if isinstance(exc, FileNotFoundError) else 400
+            mime = "application/json"
+            body = json.dumps(
+                {
+                    "error": "Playground request failed. Check the selection or reopen the playground."
+                }
+            ).encode()
+        # The opaque iframe can only make requests to its own unguessable prefix.
+        prefix = f"http://{self.headers['Host']}/playground/{token}/"
+        self.send_response(code)
+        self.send_header(
+            "Content-Security-Policy",
+            "sandbox allow-scripts; default-src 'none'; base-uri 'none'; form-action 'none'; "
+            f"frame-ancestors 'self'; connect-src {prefix}; script-src 'unsafe-inline' {prefix}; "
+            f"style-src 'unsafe-inline' {prefix}; img-src data: blob: {prefix}; "
+            f"font-src {prefix}; media-src blob: {prefix}",
+        )
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Access-Control-Allow-Origin", "null")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-HL-Action")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        return self.playground(urlsplit(self.path))
+
     def do_GET(self):
         if not self.local():
             return self.send_error(403)
@@ -92,6 +160,13 @@ class Handler(BaseHTTPRequestHandler):
         path = target.path
         src = Path(__file__).parent
         try:
+            if path.startswith("/playground/"):
+                return self.playground(target)
+            if m := re.fullmatch(r"/api/playground/([a-zA-Z0-9_-]+)", path):
+                try:
+                    return self.reply(playgrounds.choices(m[1]))
+                except ValueError as exc:
+                    return self.reply({"error": str(exc)}, 400)
             if path == "/":
                 return self.reply((src / "index.html").read_bytes())
             if path in ("/app.js", "/app.css"):
@@ -99,11 +174,6 @@ class Handler(BaseHTTPRequestHandler):
                     (src / "dist" / path[1:]).read_bytes(),
                     mime="text/javascript" if path.endswith(".js") else "text/css",
                 )
-            if path == "/hand":
-                self.send_response(302)
-                self.send_header("Location", "http://127.0.0.1:8766/")
-                self.end_headers()
-                return
             if m := re.fullmatch(r"/api/report/([a-zA-Z0-9_-]+)", path):
                 from . import analyst
 
@@ -119,8 +189,9 @@ class Handler(BaseHTTPRequestHandler):
             if match := re.fullmatch(
                 r"/api/artifacts/([a-zA-Z0-9_-]+)/(\d+)([.]zip)?", path
             ):
-                from . import artifacts
                 import shutil
+
+                from . import artifacts
 
                 archive = artifacts.archive_path(match[1], int(match[2]))
                 if match[3]:
@@ -165,6 +236,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error": "文件或记录不可用"}, 404)
 
     def do_POST(self):
+        if self.path.startswith("/playground/"):
+            return self.playground(urlsplit(self.path))
         if (
             not self.local()
             or self.headers.get("Origin") != "http://" + self.headers["Host"]
@@ -188,9 +261,16 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("会话无效")
                 analyst.start(sid)
                 return self.reply(analyst.read(sid))
+            if self.path == "/api/playground":
+                if o.get("trust") != "confirmed":
+                    raise ValueError("Confirm that you trust this project")
+                return self.reply(playgrounds.launch(o["id"], o["turn"]))
+            if self.path == "/api/playground/close":
+                playgrounds.close(o["token"])
+                return self.reply({})
             if self.path == "/api/create":
                 return self.reply(lab.create(o))
-            settings = dict(model=o.get("model", ""), effort=o.get("effort", ""))
+            settings = {"model": o.get("model", ""), "effort": o.get("effort", "")}
             if self.path == "/api/start":
                 return self.reply(
                     lab.start(
@@ -212,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({})
             self.send_error(404)
         except (ValueError, OSError, KeyError) as e:
-            self.reply(dict(error=str(e)), 400)
+            self.reply({"error": str(e)}, 400)
 
 
 def serve():
@@ -224,3 +304,4 @@ def serve():
             server.serve_forever()
         finally:
             lab.stop()
+            playgrounds.shutdown()

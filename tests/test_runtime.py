@@ -9,7 +9,9 @@ class RuntimeTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         base = Path(tmp.name)
-        env = patch.multiple(r, PROJECTS=base / "projects", DATA=base / "data")
+        env = patch.multiple(
+            r, PROJECTS=base / "projects", DATA=base / "data", processes={}
+        )
         env.start()
         self.addCleanup(env.stop)
         r.PROJECTS.mkdir()
@@ -63,7 +65,7 @@ class RuntimeTest(unittest.TestCase):
             return subprocess.Popen(["/usr/bin/true"])
 
         with patch.object(r, "invoke", fake), patch.object(r.threading, "Thread"):
-            r.start("clean")
-            r.proc.wait()
+            sid = r.start("clean")["id"]
+            r.watch(r.processes[sid][1], r.folder(sid))
             self.assertEqual(len(r.listing()), 1)
             self.assertEqual(r.listing()[0]["events"], [])

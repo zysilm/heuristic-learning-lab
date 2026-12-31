@@ -4,11 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-import numpy as np
 from src import runtime as lab
-from projects.hand.workspace import arena
-from projects.hand.workspace._observer import Observer
-from projects.hand.evaluation import preview
 
 
 class Sessions(unittest.TestCase):
@@ -20,8 +16,7 @@ class Sessions(unittest.TestCase):
             lab,
             DATA=self.root / "data",
             PROJECTS=self.root / "projects",
-            proc=None,
-            active=None,
+            processes={},
         )
         patched.start()
         self.addCleanup(patched.stop)
@@ -74,35 +69,6 @@ class Sessions(unittest.TestCase):
             self.assertFalse((other / "work" / "progress").exists())
             lab.watch(p, other)
 
-    def test_sampler_matches_original(self):
-        def simulate():
-            sim = arena.World(2, arena.PLANT, 100, 42)
-            frames = []
-            for _ in range(60):
-                sim.step(
-                    np.zeros((2, 22)),
-                    record=lambda i, d: (
-                        frames.append(d.qpos.copy()) if i == 0 else None
-                    ),
-                )
-            return np.asarray(frames), sim.eye, sim.q, sim.v
-
-        ref = simulate()
-        observer = Observer(arena.mj, self.root)
-        with patch.object(arena, "mj", observer):
-            for expected, actual in zip(ref, simulate()):
-                np.testing.assert_array_equal(expected, actual)
-        observer.flush(True)
-        q, _ = preview.read(self.root / "preview.bin")
-        np.testing.assert_array_equal(q, ref[0].astype("<f4"))
-        observer.frames.clear()
-
-    def test_bad_trace(self):
-        path = self.root / "preview.bin"
-        np.full((2, 29), np.nan, dtype="<f4").tofile(path)
-        with self.assertRaises(ValueError):
-            preview.read(path)
-
     def test_goal_selection_and_completion(self):
         p = MagicMock(pid=4321)
         p.wait.return_value = 0
@@ -149,11 +115,54 @@ class Sessions(unittest.TestCase):
                 [x["effort"] for x in lab.metadata(d)["turns"]], ["max", "low"]
             )
 
-    def test_hand_goal_includes_public_prompts(self):
-        hand = lab.ROOT / "projects/hand"
-        goal = (hand / "GOAL.md").read_text()
-        for name in ("prompt.txt", "followup.txt"):
-            self.assertIn((hand / "prompts" / name).read_text().strip(), goal)
+    def test_ui_goal_lengths_match_prompts(self):
+        lengths = json.loads((lab.ROOT / "src/ui/goalLengths.json").read_text())
+        self.assertEqual(lengths["limit"], lab.GOAL_LIMIT)
+        for language in ("zh", "en"):
+            for mode in ("compact", "free", "resume"):
+                meta = dict(language=language, artifact=mode, goal="")
+                task = (
+                    lab.resume_goal("", meta) if mode == "resume"
+                    else lab.initial_goal(meta)
+                )
+                counts = lab.goal_lengths(self.root, [], task, language == "en")
+                self.assertEqual(counts["base"], lengths[language][mode])
+                self.assertEqual(counts["withNote"] - counts["base"], lengths[language]["note"])
+
+    def test_english_session_prompts(self):
+        config = lab.PROJECTS / "test/project.toml"
+        with config.open("a") as out:
+            out.write('\nlanguage = "en"\n')
+        (lab.PROJECTS / "test/GOAL.md").write_text("Run the experiment.")
+        with (
+            patch.object(
+                lab.subprocess, "Popen", return_value=MagicMock(pid=4321)
+            ) as spawn,
+            patch.object(lab.threading, "Thread"),
+        ):
+            sid = lab.start("test", note="First note")["id"]
+            d = lab.folder(sid)
+            first = spawn.call_args.args[0][-1]
+            self.assertEqual(spawn.call_args.kwargs["env"]["HL_LANGUAGE"], "en")
+            initial = lab.read_project(lab.PROJECTS / "test")["goalLengths"]
+            self.assertEqual(initial["withNote"] + len("First note"), len(first))
+            self.assertIn("First note", first)
+            self.assertNotIn("First note", (d / "goal.md").read_text())
+            self.assertNotRegex(first, r"[\u4e00-\u9fff]")
+            m = lab.metadata(d)
+            self.assertTrue(m["name"].startswith("Research "))
+            m["thread"] = "00000000-0000-4000-8000-000000000001"
+            m["turns"][0]["status"] = "paused"
+            lab.save(d, m)
+            lab.processes.clear()
+            resumed = lab.summary(d)["goalLengths"]
+            lab.resume(sid, "Second note")
+            second = spawn.call_args.args[0][-1]
+            self.assertTrue(second.startswith("[HL Lab Round 2]"))
+            self.assertEqual(resumed["withNote"] + len("Second note"), len(second))
+            self.assertIn("Second note", second)
+            self.assertNotIn("First note", second)
+            self.assertNotRegex(second, r"[\u4e00-\u9fff]")
 
     def test_round_artifacts(self):
         from src import artifacts
@@ -184,6 +193,11 @@ class Sessions(unittest.TestCase):
         def generate(task, draft, job):
             self.assertIn("Autonomous mode", task)
             self.assertIn("Artifact preference: free", task)
+            self.assertIn("visualization=required, playground=required.", task)
+            for entries in lab.INTERFACES.values():
+                for entry in entries:
+                    (draft / entry).parent.mkdir(exist_ok=True)
+                    (draft / entry).write_text("test")
             (draft / "workspace/TASK.md").write_text("test")
             (draft / "README.md").write_text("test")
             return MagicMock(wait=MagicMock(return_value=0))

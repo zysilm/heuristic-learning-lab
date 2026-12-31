@@ -27,6 +27,8 @@ SHAPE = (STEPS, 22)
 # Seatbelt is the same OS sandbox used by sandbox-exec. Deny by default.
 CHILD = r"""
 import ctypes, sys, resource
+# Compact policies decode embedded arrays after filesystem access is denied.
+import base64, bz2, gzip, lzma, struct, zlib
 import numpy as np
 resource.setrlimit(resource.RLIMIT_CPU, (8,9))
 resource.setrlimit(resource.RLIMIT_FSIZE, (264000,264000))
@@ -52,18 +54,25 @@ sys.stdout.buffer.write(result.tobytes())
 
 def generate(source, eye):
     # No pickle, shared paths, user environment or sibling observations.
-    with tempfile.TemporaryFile() as output:
+    with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
         run = subprocess.run(
             [sys.executable, "-IBc", CHILD],
             cwd="/",
             env={"OPENBLAS_NUM_THREADS": "1", "VECLIB_MAXIMUM_THREADS": "1"},
             input=np.asarray(eye, dtype="<f4").tobytes() + source,
             stdout=output,
-            stderr=subprocess.DEVNULL,
+            stderr=errors,
             timeout=12,
         )
         if run.returncode:
-            raise RuntimeError(f"policy generation failed (exit {run.returncode})")
+            message = f"policy generation failed (exit {run.returncode})"
+            # Report missing imports without forwarding arbitrary policy stderr.
+            errors.seek(max(0, errors.tell() - 512))
+            last = errors.read(512).rstrip().split(b"\n")[-1]
+            missing = re.fullmatch(rb"ModuleNotFoundError: No module named '([\w.]+)'", last)
+            if missing:
+                message += f" — module '{missing[1].decode('ascii')}' unavailable in sandbox"
+            raise RuntimeError(message)
         output.seek(0)
         data = output.read(264001)
     if len(data) != 264000:

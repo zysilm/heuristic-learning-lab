@@ -1,0 +1,84 @@
+"""Preview a saved submission in the session's original parking simulator."""
+
+import hashlib
+import json
+import math
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from workspace import parking
+
+HERE = Path(__file__).resolve().parent
+
+
+def submissions():
+    path = Path("submission/policy.py")
+    if path.is_file() and path.stat().st_size <= 2**20:
+        source = path.read_bytes()
+        yield {"size": len(source), "sha": hashlib.sha256(source).hexdigest()}, source
+
+
+def scenario(seed):
+    if type(seed) != int or not 0 <= seed <= 2**32 - 1:
+        raise ValueError("Enter a valid seed.")
+    length, x, y, h = parking.scenario(seed)
+    return [length, x, y, math.degrees(h)]
+
+
+def run(params):
+    pose = params["pose"]
+    limits = [(5.6, 7.6), (-8, 12), (2.95, 12), (-90, 90)]
+    if (
+        not isinstance(pose, list)
+        or len(pose) != 4
+        or any(
+            type(v) not in (int, float) or not a <= v <= b
+            for v, (a, b) in zip(pose, limits)
+        )
+    ):
+        raise ValueError("Starting pose out of range.")
+    length, offset, y, angle = pose
+    state = (length + offset, y, math.radians(angle), 0.0, 0.0)
+    if parking.clearance(state, parking.geometry(length)) <= 0:
+        raise ValueError("The car is too close to an obstacle. Increase the distance from the curb.")
+    source = next((s for row, s in submissions() if row == params["policy"]), None)
+    if source is None:
+        raise ValueError("Submission unavailable. Refresh the page.")
+    with tempfile.TemporaryFile() as output:
+        subprocess.run(
+            [sys.executable, "-IB", str(HERE / "trial.py")],
+            input=json.dumps([pose, source.decode()]).encode(),
+            stdout=output,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+            check=True,
+            env={},
+        )
+        output.seek(0)
+        return json.loads(output.read(256 * 1024))
+
+
+def application(environ, start_response):
+    endpoint = (environ["REQUEST_METHOD"], environ["PATH_INFO"])
+    status = "200 OK"
+    try:
+        if endpoint == ("GET", "/policies"):
+            data = [row for row, _ in submissions()]
+        elif endpoint == ("POST", "/scene"):
+            data = scenario(json.loads(environ["wsgi.input"].read(2049))["seed"])
+        elif endpoint == ("POST", "/run"):
+            data = run(json.loads(environ["wsgi.input"].read(2049)))
+        else:
+            status, data = "404 Not Found", {"error": "Unknown endpoint."}
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        OSError,
+        subprocess.SubprocessError,
+    ) as exc:
+        status, data = "400 Bad Request", {"error": str(exc)}
+    start_response(status, [("Content-Type", "application/json")])
+    return [json.dumps(data, allow_nan=False).encode()]

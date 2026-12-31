@@ -7,20 +7,31 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from projects.hand.evaluation.gallery import atomic, catalog, positions
-from projects.hand.evaluation.runner import video
+if __package__:
+    from .gallery import atomic, catalog, positions
+    from .video import video
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gallery import atomic, catalog, positions
+    from video import video
 
 
 def render(work, output):
     output.mkdir(parents=True, exist_ok=True)
     turn = output.parent
     session = work.parent
-    n = int(turn.name)
+    info = None
     meta = session / "session.json"
-    info = json.loads(meta.read_text())["turns"][n - 1] if meta.exists() else None
+    standalone = turn.parent != session / "turns"
+    if not standalone and turn.name.isdecimal() and meta.is_file():
+        turns = json.loads(meta.read_text())["turns"]
+        if 1 <= int(turn.name) <= len(turns):
+            info = turns[int(turn.name) - 1]
+    elif standalone:
+        # Standalone invocations keep their cache inside the requested directory.
+        turn = output / ".cache"
     live = bool(info and info["status"] in ("running", "pausing"))
-    views = catalog(session, n, info, live)
+    views = catalog(work, turn, info, live or standalone)
     if not views:
         return
     cache = turn / "published.json"
@@ -35,29 +46,36 @@ def render(work, output):
         with tempfile.TemporaryDirectory(dir=turn) as tmp:
             trace = Path(tmp) / "frames.npz"
             np.savez(trace, q=q[start : start + length], overview=True)
-            video(trace, dest)
+            model = session / "initial/workspace/plant/scene.mjb"
+            if info and model.is_file():
+                video(trace, dest, model)
+            else:
+                video(trace, dest)
         saved[name] = signature
         atomic(cache, json.dumps(saved).encode())
 
     choice = views.get("rotation") or views.get("duration") or views["latest"]
     if not info:
-        publish("01 候选动作复现", choice)
+        publish("01 Candidate replay", choice)
         return
     if (
         choice.get("peak") is not None
         and choice["peakTurns"] >= 0.5
         and choice["duration"] > 10
     ):
-        publish("01 旋转片段", choice, round(choice["peak"] * 200), 1800)
+        publish("01 Spin highlight", choice, round(choice["peak"] * 200), 1800)
     if len(views) > 1 and (not live or choice["duration"] <= 10):
-        publish("02 完整片段", choice)
+        publish("02 Full replay", choice)
     recent = views.get("latest")
     if recent and (live or len(views) == 1 or recent["key"] != choice["key"]):
         publish(
-            "03 最近采样", recent, max(0, round(recent["duration"] * 200) - 2000), 2000
+            "03 Latest sample",
+            recent,
+            max(0, round(recent["duration"] * 200) - 2000),
+            2000,
         )
     elif not live:
-        (output / "03 最近采样.mp4").unlink(missing_ok=True)
+        (output / "03 Latest sample.mp4").unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

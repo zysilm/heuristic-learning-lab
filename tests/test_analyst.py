@@ -59,6 +59,17 @@ class AnalystTests(unittest.TestCase):
             ["observations.csv"],
         )
 
+    def test_english_report_instruction(self):
+        (self.work.parent / "session.json").write_text(
+            json.dumps({"language": "en", "turns": [{}]})
+        )
+        d = analyst._directory("test")
+        d.mkdir(parents=True)
+        (d / "response.json").write_text(json.dumps({"sections": []}))
+        with patch.object(analyst.subprocess, "run") as run:
+            analyst._run("test", d)
+        self.assertIn("summary in English", run.call_args.kwargs["input"])
+
     def test_goal_terminal_states(self):
         for state in (
             "achieved",

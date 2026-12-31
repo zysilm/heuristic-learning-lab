@@ -1,0 +1,440 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=23mm,top=24mm,bottom=23mm,headheight=16pt]{geometry}
+\usepackage{amsmath,amssymb,tikz,fancyhdr,hyperref}
+\setlength{\emergencystretch}{2em}
+\definecolor{ink}{HTML}{15334A}
+\definecolor{sea}{HTML}{007974}
+\definecolor{rust}{HTML}{B14824}
+\hypersetup{colorlinks=true,urlcolor=sea,linkcolor=sea,pdftitle={How a Robot Hand Learned to Spin a Pen}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\color{sea}Control Engineering Notes \quad / \quad Dex5-S}
+\fancyhead[R]{\small Heuristic Learning}\fancyfoot[R]{\color{sea}\thepage}
+\newcommand{\src}[2]{\href{https://github.com/Trinkle23897/beating-neural-nets/blob/0a8b3111993b4d71584fcee4a73641dab42c0d54/#1}{#2}}
+\tikzset{b/.style={draw=sea,rounded corners=3pt,fill=sea!5,minimum height=1.05cm,minimum width=3cm,align=center,font=\small},a/.style={->,thick,>=stealth,draw=sea}}
+\usepackage{indentfirst}
+\setlength{\parindent}{2em}\setlength{\parskip}{3pt plus 1pt}\linespread{1.29}
+
+
+\raggedbottom\clubpenalty=9000\widowpenalty=9000
+\setcounter{tocdepth}{2}\setcounter{secnumdepth}{2}
+\begin{document}\color{ink}
+\begin{center}
+{\LARGE\bfseries How a Robot Hand Learned to Spin a Pen}\par
+{\large\color{sea}Heuristic Learning from a control engineering perspective}
+\end{center}
+\section{Introduction}
+In December 2026, Unitree released its \href{https://github.com/unitreerobotics/unitree_dex5s_pen_spin}{Dex5-S pen-spinning project}. Its hand model and simulator let researchers try different finger movements and observe how they turn a pen, even without access to a physical robot.
+
+When you spin a pen, one finger supports it while another taps it a short distance from the pivot. To keep it moving, the supporting finger may have to withdraw as a neighbor takes over. Withdraw too early and the pen loses support. Withdraw too late and the finger blocks its path. A single finger plays several roles over the course of a turn.
+
+A control engineer would first ask how the fingers move, how much torque the motors can deliver, and what forces act on the pen. Even with those parameters in hand, the design is difficult. Each contact or separation changes the forces on the pen. A small joint error can shift the next point of contact or prevent contact altogether.
+
+Reinforcement learning is a common approach. Researchers run repeated simulations and adjust a policy based on the consequences of its actions. They might reward rotation in a given direction and penalize movement away from the palm. Deciding what to reward, how to measure progress, and how to detect exploits in the scoring rule takes repeated experimentation.
+
+Language models that can write code, run experiments, and analyze data offer another way to divide the work. An engineer sets up the simulator and specifies the task and acceptance criteria. A coding agent designs a controller, runs simulations, investigates failures, and revises the code. During development, both the parameters and the structure of the controller can change.
+
+In \href{https://trinkle23897.github.io/beating-neural-nets/}{Beating Neural Nets with Code}, Jiayi Weng calls this practice of directly revising a policy program from experience Heuristic Learning (HL). If a finger releases too late, the agent might advance the release time. If the best timing varies with drop height, the agent might replace that constant with a function of height. The first edit changes a parameter. The second changes how the program represents the control law. This example illustrates HL. The author has not published a record of every edit.
+
+Weng redesigned the task around Unitree's physics model. In the original project, the hand already held the pen and followed a reference motion. In the new experiment, it had to catch a falling pen and could choose the technique and direction of spin. Weng gave Astra 6.3 the environment and task description without demonstrations or a ready-made reward function. The published Python controller occupies 365 bytes including its angle data. The author reported 913 successes in 1,024 random drops.
+
+We first examine the simulator's inputs and outputs, then ask how an agent might use them during development and what information the final controller still needs. A reproducible timing experiment shows which questions we can answer from the finished code and which require the original development logs.
+\section{The simulator and mechanical model}
+
+To understand the learning process, we first need to understand the physical system the agent controls.
+
+Unitree's Dex5-S model describes a right hand with 22 controllable joints. It specifies finger geometry, joint connections, masses, moments of inertia, actuators, and friction.
+
+The experiment runs in MuJoCo, a numerical simulator for multibody dynamics and contact. Readers familiar with MATLAB and Simulink may recognize similarities to Simscape Multibody.
+
+Suppose we know the current joint positions and velocities, along with the pose and velocity of the pen. If we send new commands to the actuators, where will the fingers and pen be a short time later?
+
+The simulator answers this question. To describe its calculation, we first define the state variables.
+
+\subsection{Describing the motion of the hand and pen}
+
+With a fixed wrist, the joint angles $q_h\in\mathbb R^{22}$ determine the position of each segment along the chain from palm to fingertip. The pen can leave the hand and move freely. MuJoCo represents its center of mass by a three-dimensional vector $p$ and its orientation by a unit quaternion $Q$. For a pen of length $L$ with unit axis vector $n$, the centers of the end faces are
+\[
+p_+=p+\frac L2 n,\qquad p_-=p-\frac L2 n .
+\]
+We obtain $n$ from $Q$. Tracking $p$ tells us whether the pen slips through the fingers. Tracking $p_+$ and $p_-$ reveals the rotation. The center can remain almost stationary while the ends sweep rapidly around it.
+
+Combining the hand and pen gives the following generalized positions and velocities.
+\[
+q=(q_h,p,Q)\in\mathbb R^{29},\qquad
+v=(\dot q_h,\dot p,\omega)\in\mathbb R^{28}.
+\]
+The arrays differ in length by one because the quaternion uses four numbers satisfying $\|Q\|=1$ to represent a three-dimensional orientation, while angular velocity $\omega$ has three components. When reading simulation data, take care to distinguish the derivatives of the quaternion components from angular velocity.
+
+\subsection{How finger forces change the motion of the pen}
+
+To see why contact location matters, isolate the pen. It is a uniform cylinder of mass $m=35\,\mathrm{g}$, length $L=230\,\mathrm{mm}$, and radius $r=8\,\mathrm{mm}$. Its moments of inertia about its long axis and a transverse axis through its center are, respectively,
+\[
+\begin{aligned}
+ I_{\parallel}&=\tfrac12mr^2=1.12\times10^{-6}\ \mathrm{kg\,m^2},\\
+ I_{\perp}&=\tfrac{m}{12}(3r^2+L^2)\approx1.55\times10^{-4}\ \mathrm{kg\,m^2}.
+\end{aligned}
+\]
+The second case describes a pen lying flat on a table with its ends tracing circles as seen from above.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\draw[fill=sea!10,draw=sea] (0,-.32)rectangle(7,.32);
+\fill (3.5,0) circle(2pt)node[below=10pt]{Center of mass $p$};
+\draw[a] (3.5,0)--node[above]{$n$}(5,0);
+\draw[->,rust,very thick](.46,-1.4)--node[left]{$F$}(.46,-.32);
+\draw[gray,dashed](.46,-.32)--(.46,.96) (3.5,0)--(3.5,.96);
+\draw[<->](.46,.75)--node[above]{$d$}(3.5,.75);
+\draw[gray,dashed](6.77,-1.2)--(6.77,-.32);
+\draw[->,rust,very thick](6.77,-1.2)--node[right]{$F'$}(6.77,-.32);
+\end{tikzpicture}
+\caption{Forces on a horizontal pen viewed from above. Applied separately at the two contact points, forces in the same direction produce opposite angular accelerations.}
+\end{figure}
+
+Suppose only the left force $F$ acts, with moment arm $d=0.1\,\mathrm m$ and magnitude $0.1\,\mathrm N$. In a planar approximation, the angular acceleration is $Fd/I_\perp\approx64.6\,\mathrm{rad/s^2}$. Sustained for $50\,\mathrm{ms}$, this torque changes angular velocity by about $3.2\,\mathrm{rad/s}$. A second finger pushing in the same direction to the right of the center would counteract some of that torque. The controller must therefore coordinate the order of contact and release.
+
+The force a finger exerts also depends on the motion of the pen. Once contact begins, the reaction force changes the fingertip velocity. The simulator solves for both bodies together. Using \href{https://mujoco.readthedocs.io/en/stable/computation/index.html}{MuJoCo's notation}, we write
+\[
+ M(q)\dot v+c(q,v)=\tau+J(q)^\top f .
+\]
+Here $M$ is the $28\times28$ generalized mass matrix, $c$ includes gravity, Coriolis and centrifugal terms, and $\tau$ includes generalized forces from the actuators. The last term on the right accounts for constraints, including contact forces.
+
+At a single contact, the Jacobian $J$ maps generalized velocity to relative velocity $Jv$. The power delivered by a force $f$ is $f^\top Jv=(J^\top f)^\top v$, so the equivalent generalized force is $J^\top f$. When the finger releases, that contribution disappears. At every physics step MuJoCo checks potential contacts and solves for forces using material friction parameters and a soft constraint model.
+
+\subsection{From commands to joint torques}
+
+We still need the actuator torque. At update $k$, the controller sends $u_k\in\mathbb R^{22}$. Component $u_{k,i}$ specifies the target angle of joint $i$ in radians. The joint servos calculate the required torque from the current state.
+
+Each joint has a position actuator and a velocity actuator, for 44 actuators in all. The position actuator receives the angle command. The target velocity stays at zero. Ignoring saturation, their combined torque is
+\[
+\tau_i=K_{p,i}(u_{k,i}-q_{h,i})-K_{d,i}\dot q_{h,i}.
+\]
+This is proportional-derivative control. The first term drives the joint toward its target and the second supplies damping. For the first joint, $K_p\approx2.1324$ and $K_d\approx0.12464$. At an angle of $0.3\,\mathrm{rad}$ and a velocity of $0.2\,\mathrm{rad/s}$, a target of $0.5\,\mathrm{rad}$ gives about $0.402\,\mathrm{N\,m}$. As the joint approaches its target, the position error shrinks and the torque changes.
+
+Joint friction affects how easily a finger starts moving. The environment adjusts the friction torque magnitude as a function of joint angular velocity $s$.
+\[
+T_f(s)=T_k+(T_s-T_k)\exp[-(s/s_0)^2].
+\]
+For the first joint, the static and kinetic magnitudes are about $0.144$ and $0.073\,\mathrm{N\,m}$, with characteristic speed $s_0=0.05\,\mathrm{rad/s}$. The magnitude is higher at low speed. At rest the solver determines the actual friction torque from the applied loads. This describes resistance inside the joint. Slip at the fingertip also depends on surface friction.
+
+Every $5\,\mathrm{ms}$ the simulator updates friction, solves the dynamics, and integrates to get new positions and velocities. Commands arrive every $20\,\mathrm{ms}$. During each hold, the simulator recalculates actuator torque four times as the state changes. Even with all targets specified in advance, pen motion and joint feedback still shape the actual finger trajectories.
+
+
+\section{Anatomy of a drop trial}
+\subsection{From initial conditions to a camera reading}
+We can now repeat a motion in simulation. Each trial starts with a new pen pose to test how well the controller adapts. We follow the \src{prompts/unitree/TASK.md}{task specification} and \src{prompts/unitree/arena.py}{simulation interface} from release to the end of the trial.
+
+The wrist is fixed and all joints start at their model-defined zero positions. Both hand and pen start at rest. With ground level as zero height, the center coordinates are sampled independently and uniformly from these intervals in meters.
+\[
+ x_0\in[-0.115,-0.085],\quad y_0\in[-0.015,0.015],\quad
+ z_0\in[0.35,0.65].
+\]
+Viewed from above, the center lies in a square just 3 cm across. Height varies over 30 cm. The pen can point in any horizontal direction, with azimuth uniform on $[-\pi,\pi]$ and elevation uniform on $[-10^\circ,10^\circ]$. Both angles and all three coordinates are independent.
+
+Free fall gives a first estimate of the effect of height. If the pen falls from $z_0$ to first contact at a fixed height $z_c$, neglecting air resistance, flight time is
+\[
+ t_c=\sqrt{2(z_0-z_c)/g}.
+\]
+Increasing the distance from 10 to 30 cm increases flight time from about 143 to 247 ms, a difference of more than five control steps. These distances are illustrative. Finger position and pen tilt determine the actual contact height. Even this simple estimate suggests that the same technique may require different timing at different release heights.
+
+The controller never sees the exact sampled coordinates. At release, a numerical camera model supplies a reading called \texttt{eye}. It estimates center position and axis direction directly without image recognition. Let $o$ be the palm origin in world coordinates and $R$ the rotation from palm to world. The world-frame center $p$ and axis $n$ become $R^\top(p-o)$ and $R^\top n$ in the palm frame.
+
+The camera returns six floating-point values. With Python's zero-based indexing, the first three follow the equation below, with the hyperbolic tangent applied componentwise.
+\[
+ (e_0,e_1,e_2)^\top
+ =0.25\tanh\!\left(\frac{R^\top(p-o)+b+\epsilon}{0.25}\right).
+\]
+Lengths are in meters. Each coordinate receives two independent uniform errors, $b$ within $\pm8$ mm and $\epsilon$ within $\pm2$ mm. The encoding compresses large readings. A height of 0.25 m in the palm frame gives only $0.25\tanh(1)\approx0.1904$ without noise. We cannot substitute $e_2$ directly into the free-fall equation.
+
+The last components satisfy $(e_3,e_4,e_5)^\top=R_2R_1R^\top n$. The rotations $R_1,R_2$ use random axes with angles drawn uniformly within $\pm0.05$ and $\pm0.015$ radians, respectively. Rotation preserves the unit length of the direction vector.
+
+\subsection{What counts as success?}
+Release is the controller's only opportunity to observe the pen. For the next minute, the simulator receives new joint targets every 20 ms. The judge tracks the full motion, checking whether the hand touched the pen, whether the pen hit the ground, and how many turns it made. Ground contact at any time means failure regardless of earlier turns. Solver errors also count as failures.
+
+How can orientation measure turns? First assume a horizontal pen. At physics samples $j$ spaced 5 ms apart, let $\theta_j$ denote the angle of the pen axis relative to a horizontal reference. The vertical component of the cross product of consecutive unit vectors is
+\[
+ (n_j\times n_{j+1})_z
+ =\cos\theta_j\sin\theta_{j+1}-\sin\theta_j\cos\theta_{j+1}
+ =\sin(\theta_{j+1}-\theta_j).
+\]
+For small steps this approximates the signed angular increment. Summing and dividing by $2\pi$ estimates net turns. The author's \src{unitree/eval.py}{evaluator} extends this approach to tilted pens and defines effective net turns as
+\[
+ N_{\rm eff}=\frac{1}{2\pi}\left|\sum_j(n_j\times n_{j+1})_z\right|.
+\]
+The threshold is $N_{\rm eff}\ge10$. Taking the absolute value after summation lets opposite directions cancel. With elevation $\beta_j$, the horizontal projection has length $\rho_j=\cos\beta_j$, adding a factor $\rho_j\rho_{j+1}$ to each increment. A nearly vertical pen earns little credit even when azimuth changes rapidly.
+
+There is a subtlety. Write the horizontal projection as $(x,y)$. In the dense-sampling limit the sum approaches the line integral $\int(x\,dy-y\,dx)$. For a closed curve this equals twice its signed area. A curve can enclose area without winding around the origin.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[scale=1.15]
+\foreach \x in {0,6}{
+\draw[->,gray](\x-1.6,0)--(\x+1.8,0)node[right]{$n_x$};
+\draw[->,gray](\x,-1.45)--(\x,1.55)node[above]{$n_y$};
+\draw[gray,dashed](\x,0)circle(1.3);}
+\draw[sea,very thick,->](1.3,0) arc(0:353:1.3);
+\draw[a](0,0)--(.92,.92);
+\draw[rust,very thick,->](7.17,0) arc(0:348:.39);
+\draw[->,rust](6,0)--(6.78,.39);
+\node at (0,-1.83){One horizontal turn};
+\node at (6,-1.83){Small changes in direction};
+\end{tikzpicture}
+\caption{Paths of the projected pen axis. The dashed line marks the unit circle. The path on the right stays entirely to the right of the origin.}
+\end{figure}
+
+For example, take $(0.6+0.3\cos t,\,0.3\sin t)$ and choose a positive vertical component to maintain unit length. The horizontal coordinate stays positive, so the pen never points left. Yet each small circuit adds $\pi(0.3)^2/\pi=0.09$ turns. The score alone cannot establish that the pen keeps making full revolutions. The author's follow-up addressed precisely this issue.
+
+\section{From task specification to independent evaluation}
+
+The model and scoring rules tell us whether a controller succeeds. Diagnosing failures often takes more work. A pen on the floor may have fallen through the fingers before they closed, or the hand may have caught it and then pushed it away while starting a spin. The first case suggests checking timing. The second calls for examining the location and direction of forces. An aggregate pass rate gives little guidance on which code to change.
+
+Weng asked Astra to diagnose failures, propose improvements, and write programs to test them. The reproduction files show which decisions the researcher made and which remained open to the agent.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\node[b] (p) at (0,0) {Candidate policy\\Read initial pose};
+\node[b] (s) at (5,0) {Simulator\\Advance hand and pen};
+\node[b] (r) at (10,0) {Analysis\\Compare trajectories};
+\node[b] (g) at (5,-2.1) {Coding agent\\Test hypotheses};
+\draw[a](p)--node[above,font=\small]{$u_k$}(s);
+\draw[a](s)--node[above,font=\small]{$q,v$}(r);
+\draw[a](r)|-node[near end,above,font=\small]{Results}(g);
+\draw[a](g)-|node[near start,above,font=\small]{Edits}(p);
+\end{tikzpicture}
+\caption{Data flow during development. The upper arrows show one simulation. The lower arrows show how results inform the next revision. The code stays fixed during independent evaluation.}
+\end{figure}
+
+\subsection{How the researcher sets up the task}
+
+The published procedure starts with a \src{prompts/unitree/prepare.py}{setup script} that creates a fresh directory outside the original repository. It extracts the hand and 16 mm pen model, saves joint friction parameters separately, and copies the task, simulation interface, dependencies, and licenses. The public repository already contains a solution. Isolation makes it easier to tell whether an agent can discover one independently.
+
+In a new session the researcher restricts the agent to that directory and sends the \src{prompts/unitree/prompt.txt}{initial instructions}. Two requirements shape the experiment. First, the agent must run simulations, iterate, and choose a submission. Proposing control strategies alone is insufficient. Second, the agent may inspect the model and design metrics from its own trajectories, but cannot consult solutions or demonstrations, call other models, or delegate. The restrictions on neural networks and gradient descent cover search, evaluation, compression, and execution. Astra's role as a language model is to write and revise the experimental code.
+
+The \src{prompts/unitree/TASK.md}{task specification} distinguishes a single successful drop from the overall research objective. A successful program needs testing at new heights and orientations to estimate reliability. At similar pass rates, shorter programs are preferable, counting all task-specific runtime data. The agent can retain a high-performing version and a smaller one, choosing the primary submission before blind testing. The reported 89.2\% and 365 bytes were outcomes of that choice. The initial prompt specified neither as a stopping threshold.
+
+The specification describes the objective. How the client decides to continue after each turn is a separate question. Neither the two public messages nor the setup script records the launch command or client configuration. We know the author requested autonomous iteration. We cannot confirm whether a dedicated Goal mode or the \texttt{/goal} command was used.
+
+\subsection{What a simulation can record}
+
+The one-reading restriction applies to the submitted controller. During development, analysis code can inspect the internal state. An engineer might review high-speed footage to see why a pen slipped between the fingers even if the deployed robot lacks that camera. Simulation records serve a similar purpose.
+
+The author ran independent drops in parallel with MuJoCo Warp on an NVIDIA GPU. Independent evaluation used batches of 1,024 with a solver limit of 100 iterations. In the \src{prompts/unitree/arena.py}{batch interface}, \texttt{sim.reset()} initializes $B$ trials and returns one six-dimensional observation $e$ per row. At step $k$, the experiment sends a $B\times22$ array of targets $u_k$ to \texttt{sim.step(target)}. Each world advances 20 ms and returns updated generalized positions $q$. The following arrays use zero-based indices and exclude the upper slice bound.
+
+\begin{center}
+{\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lll@{}}
+\hline
+Interface & Shape & Meaning of each row\\
+\hline
+\texttt{sim.reset()} & $B\times6$ & Noisy release reading in palm frame\\
+\texttt{sim.q[:, :22]} & $B\times22$ & Actual joint angles\\
+\texttt{sim.q[:, 22:25]} & $B\times3$ & Pen center in world coordinates\\
+\texttt{sim.q[:, 25:29]} & $B\times4$ & Orientation quaternion, scalar first\\
+\texttt{shaft(sim.q)} & $B\times3$ & World axis derived from quaternion\\
+\texttt{sim.v} & $B\times28$ & Joint rates and pen linear and angular velocities\\
+\hline
+\end{tabular}}
+\end{center}
+
+To investigate a late catch, plot a finger's target and actual angle together. Mark when the center crosses a chosen height above the palm. If the controller has yet to close the finger, try an earlier command. If the command came early but the joint is far from its target, check tracking error and the required travel. Nearly identical camera readings can conceal different failures. This is an example of a diagnostic experiment. The author did not publish Astra's actual plots.
+
+Both \texttt{sim.q} and \texttt{sim.v} point to memory the simulator updates. Save \texttt{sim.q[:, 22:29].clone()} to retain a pose. Storing repeated references can leave a list of identical final states. Recording after each call yields 50 frames per second, whereas official scoring samples at 200 Hz. Counts from this log are approximate development metrics.
+Here is a small test that assumes a function \texttt{candidate} produces targets from the initial reading and step index. We record only the center and orientation and omit file handling and error checks.
+\begin{quote}\small
+\begin{verbatim}
+from arena import world
+
+with world(8) as sim:
+    eye = sim.reset()
+    history = [sim.q[:, 22:29].clone()]
+    for k in range(3000):
+        target = candidate(eye, k)
+        q = sim.step(target)
+        history.append(q[:, 22:29].clone())
+\end{verbatim}
+\end{quote}
+The loop produces 3,001 frames per drop, including release. The endpoint equation in Section 2 converts each frame's seven values into two endpoint trajectories. Only the analysis uses \texttt{history}. The policy always receives the same \texttt{eye}, respecting the single-observation rule even when the analyst can see the entire failure.
+
+\subsection{Why the researcher sent a follow-up}
+
+The agent can choose how to compare candidates using these trajectories. The appendix mentions position, orientation, and accumulated rotation during iteration. Even when both programs fail before a minute, these quantities can reveal a steadier catch or sustained rotation. The environment supplies physical state. The researcher and agent decide how to extract useful feedback.
+
+As the geometry above shows, effective turns alone can obscure the actual motion. The \src{prompts/unitree/followup.txt}{follow-up} requested endpoint trajectories, a count of complete revolutions, and a check for spinning in the last few seconds. Endpoints distinguish small oscillations from full revolutions. The final seconds reveal pens that reached the threshold early and then stopped in the hand.
+
+Weng also suggested a visible pace of two revolutions in five to ten seconds at normal playback speed. The agent was to keep the original version and compare speed, full-minute pass rate, and bytes on the same fresh drops. Both versions would encounter every difficult orientation. Paired outcomes reveal new successes and regressions. The formal pass criteria stayed the same.
+
+\subsection{Why freeze the program before independent testing?}
+
+The agent saves the final program in \texttt{freeze/nominal/}. The function \texttt{plan(eye)} accepts a batch of camera readings and returns a $B\times3000\times22$ array. A minute at 50 commands per second gives 3,000 steps. Each row may depend only on its own initial reading. One process generates all targets and another executes and scores them. Even if development code inspected the exact pose frame by frame, the evaluated policy cannot consult that data when the pen starts to slip.
+
+The agent keeps development seeds, raw records, source code, computing time, and simulation counts. It lists SHA-256 digests and ends the session before handing off to the judge. This identifies the exact submission. The public task, prompts, simulator, and final solution lack the development logs linking successive trials. We can analyze what the final program does and test changes ourselves. Astra's first attempt, turning points, and method of choosing the last parameters remain unknown.
+
+\section{Recovering the control law from the source}
+
+The published \src{unitree/365b.py}{final program} lets us ask a precise question. For a given drop, what commands reach each joint?
+
+Batch evaluation needs a minute of actions at once. For CPU replay the author provided a simpler interface. The function \texttt{play(e)} returns two lists. The first runs once and the second repeats until the trial ends. The published policy leaves the first empty. The second holds 48 commands of 22 joint angles each. With a 20 ms hold, the sequence repeats every $48\times20=960$ ms.
+
+Catching and spinning share a single sequence. To see how it handles different drops, we examine the commands and the point where execution begins.
+
+\subsection{Decoding target angles from a string}
+
+The longest part of the source is a string $s$ of 176 characters. With zero-based indices, the first eight characters store eight targets for joint 0, the next eight store targets for joint 1, and so on. Selecting the same offset in each group gives all 22 targets for one pose.
+
+Arrange the eight poses in an $8\times22$ matrix $P$. For pose $m$ and joint $j$, the program decodes the target angle in radians as follows.
+\[
+ P_{m,j}=0.014\bigl[((\operatorname{ord}(s_{8j+m})+26)\bmod226)-127\bigr].
+\]
+Here $\operatorname{ord}$ returns a Unicode code point. The first character has code point 198. Adding 26 gives 224, which remains 224 modulo 226. For joint 0 in the first pose the target is $(224-127)\times0.014=1.358$ rad, or about $77.8^\circ$. The quantization interval is $0.014$ rad, roughly $0.8^\circ$.
+
+Each row repeats six times, so one pose lasts $6\times20=120$ ms in a full cycle. Figure~\ref{fig:jointsteps} shows targets for the first two joints. The steps represent command changes. Inertia and limited motor torque make the actual joints approach each new target gradually.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.48cm,y=1.5cm]
+\foreach \i in {0,...,8}{\draw[gray!25](\i,-.5)--(\i,1.5);
+\node[below,font=\small]at(\i,-.5){\the\numexpr120*\i\relax};}
+\foreach \v in {-.5,0,.5,1,1.5}{\draw[gray!35](0,\v)--(8,\v);\node[left,font=\small]at(0,\v){$\v$};}
+\draw[sea,very thick](0,1.358)-|(1,.98)-|(2,.266)-|(3,.882)-|(4,.196)-|(5,-.224)-|(6,.784)-|(7,.616)--(8,.616);
+\draw[rust,thick,dashed](0,.322)-|(1,.434)-|(2,1.022)-|(3,.084)-|(4,-.042)-|(5,-.35)-|(6,-.168)-|(7,.182)--(8,.182);
+\node[above,sea] at(2,1.5){Joint 0 (solid)};
+\node[above,rust] at(6,1.5){Joint 1 (dashed)};
+\end{tikzpicture}
+\caption{Targets starting at pose zero. Time in milliseconds runs horizontally and target angle in radians runs vertically.}
+\label{fig:jointsteps}
+\end{figure}
+
+\subsection{Choosing the starting point from the initial observation}
+
+Consider two pens with the same orientation released at different heights. The higher one takes longer to arrive. Starting from the same pose may put the fingers in different positions at contact. Shifting the start of the periodic sequence can compensate for this delay. We express this initial phase in control steps.
+
+Of the six readings the policy uses only encoded palm-frame height $e_2$ and direction components $e_3,e_4$. Write $z=e_3+\mathrm{i}e_4=\rho\exp(\mathrm{i}\theta)$, where $\theta$ is azimuth in the palm's $xy$ plane. The code raises this complex number to a tiny power. In polar form, for $\rho$ away from zero and $\delta=10^{-6}$, we obtain
+\[
+ \operatorname{Im}(z^\delta)=\rho^\delta\sin(\delta\theta)
+ \approx\delta\theta .
+\]
+Multiplication by the source coefficient $-15278875$ gives $-15.278875\theta$, where $15.278875$ is close to $48/\pi$. This gives the following approximation.
+\[
+\begin{aligned}
+ \phi &\approx -\frac{48}{\pi}\theta-139.94e_2+18.299,\\
+ m_k &= \left\lfloor\frac{(k+\phi)\bmod48}{6}\right\rfloor,
+ & u_k &= P_{m_k,:}^{\mathsf T}.
+\end{aligned}
+\]
+The index $k$ starts at zero and $u_k$ contains the 22 targets at step $k$. The approximation clarifies the coefficients. Keep the original expression for reproduction because tiny differences near rounding boundaries can change the pose index.
+
+For $e_2=0.20$ and $\theta=0$, the phase is $\phi=-9.689$. The first step maps to $38.311$ modulo 48, in pose 6's interval $[36,42)$. Four steps later the position is $42.311$, switching to pose 7. The first pose therefore lasts only 80 ms. The program can choose both the starting pose and the time of the first transition.
+
+Increasing azimuth by $\pi$ decreases initial phase by about 48 steps, one full cycle. Swapping the ends of a symmetric cylinder leaves the occupied space unchanged, consistent with this symmetry. The sign of the height term delays a given pose for a higher pen. The final formula does not reveal how the agent discovered these coefficients.
+
+\subsection{Can periodic commands sustain stable spinning?}
+
+Even with exactly periodic commands, the pen can slip outward on every turn and eventually leave the palm. To test recovery, sample center, axis, joint angles, and velocities at the same instant in each cycle. If the ends swap after one cycle, compare every second cycle.
+
+Let $x$ denote this mechanical state and $G(x)$ the state two cycles later. If a repeating motion satisfies $G(x^\ast)=x^\ast$ and the map is locally differentiable, small perturbations approximately obey
+\[
+ \Delta x_{\ell+1}\approx DG(x^\ast)\Delta x_\ell .
+\]
+Once the pen spins continuously, apply a brief lateral force and compare the disturbed trajectory with an undisturbed one cycle by cycle. Decaying deviations support local stability. Repeat at several times and in several directions because contact transitions can alter the dynamics. Surviving one minute alone tells us little about recovery.
+
+That test concerns motion after the catch. Initial phase mainly affects first contact. We can isolate it by retaining the eight poses, shifting only the starting point, and comparing identical drops.
+
+\section{A controlled experiment in revising a policy}
+
+Without the development logs, we can still make an edit ourselves and see what feedback a debugging agent would obtain. We run three controllers on one computer with the published CPU evaluator. Starting from a known solution illustrates how to test a hypothesis. It cannot tell us how much work discovery from scratch would take.
+
+\subsection{What happens if we advance the sequence?}
+Suppose the fingers seem late reaching the right position. We can move a few entries from the start of the 48-step loop to its end. This advances the commands while preserving all eight poses and the period.
+
+Let $u_k$ be the original sequence and $\tilde u_k$ the revised sequence. We test three offsets.
+\[
+ \tilde u_k=u_{(k+d)\bmod48},\qquad d\in\{0,1,6\}.
+\]
+With $d=0$ the program is unchanged. With $d=1$ it starts one step later in the sequence. With $d=6$ it skips ahead one whole pose. All joints start at rest at zero and the pen is released at the same instant. Advancing command phase cannot instantly move fingers to their positions 20 or 120 ms later.
+
+We used 32 consecutive seeds from 845230 through 845261. Each fixes the initial position, orientation, and camera noise. Running all versions with each seed lets us compare outcomes drop by drop.
+\begin{table}[htbp]\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lrrr@{}}
+\hline
+Seed & Original & 20 ms ahead & 120 ms ahead\\\hline
+845239 & 0.29 & 30.73 & 0.08\\
+845241 & 0.10 & 0.02 & 30.81\\
+845243 & 30.69 & 0.00 & 0.13\\\hline
+Passes in 32 trials & 29 & 27 & 16\\\hline
+\end{tabular}
+\caption{Paired CPU simulations. The first three rows show effective net turns for representative drops. The last row summarizes all trials.}
+\end{table}
+
+For seed 845239, advancing by 20 ms changes the outcome from less than a turn to over 30 turns. An agent debugging this failure might keep the change. Seed 845243 shows the reverse. A previously successful motion now fails.
+
+Across 32 pairs, advancing one step rescued one of three failures but lost three of 29 successes, leaving $29+1-3=27$ passes. This breakdown tells us more than the change in pass rate. A uniform advance fails to solve every case. The four changed outcomes merit closer inspection of initial height, orientation, and joint position at first contact. The final count alone cannot identify a late finger.
+
+\subsection{Tracing a failure}
+
+Did the original policy let the pen slip through closing fingers on seed 845239? We reran the original and one-step versions on seeds 845239 and 845243. Each trial ran for a minute, recording only the first two seconds frame by frame. This preserved the catch for inspection and let us verify that logging left the full-minute results consistent with the table.
+
+Timing resolution matters. Each control step contains four physics steps, so a 10 ms contact could fall between command updates. We logged the center, axis, and contacting body names every 5 ms in the CPU simulator. We paired the state at the beginning of each step with contacts detected during that solve. First contact here means the first sampled detection.
+
+Seed 845239 releases an almost horizontal pen with its center about 50.7 cm above ground. Both versions first touch it at 265 ms, when its center is about 15.6 cm high. The free-fall equation gives
+\[
+ t_c\simeq\sqrt{\frac{2(0.507-0.156)}{9.81}}\simeq0.268\ \mathrm{s}.
+\]
+This agrees with the log to within one physics step. Advancing the commands by 20 ms left first contact at the same time.
+
+The fingers involved differed. At 265 ms the original registered both index and little fingers. The revised version registered only the index finger, then both at 270 ms. Both recorded thumb contact at 280 ms. The original had a chance to catch the pen. We cannot isolate the effect of delaying little-finger contact by one physics step because other joints moved differently too.
+
+\subsection{How can similar center heights hide imminent ground contact?}
+At 900 ms the original pen center was 122.8 mm above ground and the revised one 124.0 mm, only 1.2 mm apart. Their centers suggest similar trajectories. Yet 70 ms later the original pen hit the ground.
+
+Compute the minimum clearance of the entire pen. Let $L/2$ be its half-length, $r$ its radius, and $n_z$ the vertical component of its unit axis. The lower end-face center is at $p_z-(L/2)|n_z|$. The circular face tilts too, so subtract the largest vertical projection of its radius. The evaluator checks the resulting quantity
+\[
+ h_{\min}=p_z-\frac L2|n_z|-r\sqrt{1-n_z^2}.
+\]
+A horizontal pen gives $p_z-r$ and a vertical one gives $p_z-L/2$. These limiting cases help verify both terms.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=0.0105cm,y=0.027cm]
+\foreach \offset/\field/\titlex in {0/z/Center height,-235/bottom/Clearance}{
+\begin{scope}[shift={(0,\offset)}]
+\foreach \y in {0,50,100,150}{\draw[gray!35](0,\y)--(1000,\y);\node[left,font=\small] at(0,\y){\y};}
+\foreach \x in {0,200,400,600,800,1000}{\draw[gray!20](\x,0)--(\x,175);\node[below,font=\small] at(\x,0){\the\numexpr300+\x\relax};}
+\node[above right,font=\small]at(0,177){\titlex{} (mm)};
+\draw[gray,dotted](670,0)--(670,170);
+\end{scope}}
+\draw[rust,very thick] plot coordinates {(0,146.83) (5,145.84) (10,145.96) (15,146.70) (20,147.43) (25,148.29) (30,149.21) (35,150.14) (40,150.97) (45,151.75) (50,152.49) (55,153.11) (60,153.67) (65,153.74) (70,154.39) (75,154.61) (80,154.21) (85,153.42) (90,152.37) (95,151.18) (100,149.88) (105,148.69) (110,147.57) (115,146.43) (120,145.53) (125,144.60) (130,143.87) (135,143.22) (140,143.33) (145,143.30) (150,143.04) (155,142.77) (160,142.36) (165,141.88) (170,141.67) (175,141.44) (180,141.23) (185,141.79) (190,142.17) (195,142.03) (200,141.64) (205,141.95) (210,142.24) (215,142.30) (220,142.12) (225,141.69) (230,141.02) (235,140.22) (240,139.18) (245,139.08) (250,139.05) (255,139.16) (260,139.31) (265,139.45) (270,139.35) (275,139.37) (280,139.14) (285,139.15) (290,139.17) (295,138.94) (300,138.93) (305,138.42) (310,139.84) (315,141.40) (320,142.72) (325,143.74) (330,144.31) (335,144.50) (340,145.14) (345,145.77) (350,145.84) (355,146.03) (360,146.06) (365,146.02) (370,145.96) (375,145.89) (380,145.82) (385,145.75) (390,145.69) (395,145.74) (400,145.79) (405,145.85) (410,145.90) (415,145.95) (420,146.01) (425,146.63) (430,146.97) (435,148.01) (440,148.79) (445,149.34) (450,149.64) (455,149.56) (460,149.23) (465,149.03) (470,148.82) (475,148.44) (480,148.14) (485,147.98) (490,147.63) (495,147.16) (500,146.44) (505,146.00) (510,145.38) (515,144.52) (520,143.42) (525,142.54) (530,142.13) (535,141.70) (540,141.41) (545,140.87) (550,140.17) (555,139.39) (560,138.46) (565,137.37) (570,136.03) (575,134.44) (580,132.61) (585,130.53) (590,128.21) (595,125.64) (600,122.83) (605,119.77) (610,116.47) (615,114.40) (620,112.28) (625,110.01) (630,107.57) (635,104.89) (640,101.97) (645,98.80) (650,95.38) (655,91.72) (660,88.26) (665,84.55) (670,80.59)};
+\draw[sea,thick,dashed] plot coordinates {(0,149.20) (5,149.63) (10,149.26) (15,149.75) (20,150.26) (25,150.77) (30,151.25) (35,151.71) (40,152.14) (45,151.52) (50,151.19) (55,151.13) (60,150.56) (65,149.52) (70,148.36) (75,146.92) (80,145.53) (85,144.10) (90,143.82) (95,143.44) (100,143.03) (105,142.97) (110,142.80) (115,142.70) (120,142.42) (125,141.98) (130,141.32) (135,141.30) (140,141.07) (145,140.68) (150,140.14) (155,139.61) (160,139.51) (165,139.68) (170,139.60) (175,139.39) (180,139.29) (185,139.71) (190,140.02) (195,140.02) (200,139.78) (205,139.40) (210,138.79) (215,138.75) (220,138.71) (225,138.43) (230,138.38) (235,138.42) (240,138.49) (245,138.56) (250,138.61) (255,138.41) (260,138.32) (265,137.99) (270,137.85) (275,137.72) (280,137.33) (285,138.89) (290,140.20) (295,141.28) (300,141.56) (305,141.65) (310,141.54) (315,141.42) (320,141.32) (325,141.23) (330,141.15) (335,141.08) (340,141.14) (345,141.08) (350,141.42) (355,141.55) (360,141.58) (365,141.77) (370,141.92) (375,142.10) (380,142.22) (385,142.30) (390,142.39) (395,142.46) (400,142.52) (405,142.78) (410,143.17) (415,144.09) (420,144.77) (425,144.91) (430,145.43) (435,145.89) (440,146.05) (445,145.64) (450,144.97) (455,144.06) (460,144.18) (465,142.76) (470,140.88) (475,140.22) (480,139.50) (485,138.72) (490,137.99) (495,137.87) (500,137.64) (505,137.15) (510,136.58) (515,135.78) (520,135.39) (525,136.17) (530,135.10) (535,134.00) (540,132.55) (545,130.95) (550,129.54) (555,128.55) (560,127.65) (565,126.54) (570,125.92) (575,125.52) (580,125.12) (585,124.75) (590,124.39) (595,124.22) (600,123.99) (605,123.77) (610,123.50) (615,123.25) (620,123.08) (625,122.81) (630,122.58) (635,122.37) (640,122.16) (645,122.25) (650,122.38) (655,122.29) (660,121.95) (665,121.37) (670,120.91) (675,120.33) (680,119.52) (685,118.71) (690,117.66) (695,116.62) (700,115.47) (705,114.08) (710,114.38) (715,114.44) (720,114.26) (725,113.83) (730,113.58) (735,113.14) (740,112.45) (745,113.04) (750,113.62) (755,114.14) (760,114.52) (765,114.97) (770,115.18) (775,115.29) (780,115.15) (785,115.20) (790,115.17) (795,115.43) (800,115.77) (805,116.14) (810,116.52) (815,116.88) (820,117.25) (825,117.63) (830,118.02) (835,118.45) (840,118.96) (845,119.61) (850,120.43) (855,121.39) (860,122.41) (865,123.35) (870,124.15) (875,124.83) (880,125.37) (885,126.25) (890,126.88) (895,128.00) (900,129.35) (905,130.79) (910,132.22) (915,133.52) (920,134.65) (925,135.58) (930,136.58) (935,137.53) (940,138.28) (945,138.91) (950,139.38) (955,140.01) (960,140.66) (965,141.15) (970,141.48) (975,141.65) (980,141.99) (985,142.22) (990,142.50) (995,142.77) (1000,142.92)};
+\draw[rust,very thick] plot coordinates {(0,-106.26) (5,-108.46) (10,-108.78) (15,-107.83) (20,-107.82) (25,-107.91) (30,-108.08) (35,-108.28) (40,-108.48) (45,-108.69) (50,-108.85) (55,-108.96) (60,-109.06) (65,-110.64) (70,-111.03) (75,-112.29) (80,-113.63) (85,-114.09) (90,-113.92) (95,-113.43) (100,-112.85) (105,-112.29) (110,-111.84) (115,-111.99) (120,-111.79) (125,-111.87) (130,-111.50) (135,-111.13) (140,-111.24) (145,-111.23) (150,-111.45) (155,-111.17) (160,-110.82) (165,-110.40) (170,-110.07) (175,-109.67) (180,-109.23) (185,-108.86) (190,-108.48) (195,-108.79) (200,-109.34) (205,-107.39) (210,-104.84) (215,-102.52) (220,-101.35) (225,-104.05) (230,-107.00) (235,-109.97) (240,-113.17) (245,-115.24) (250,-117.15) (255,-118.76) (260,-120.21) (265,-121.57) (270,-123.15) (275,-124.52) (280,-126.12) (285,-127.36) (290,-128.55) (295,-129.96) (300,-131.04) (305,-132.85) (310,-131.96) (315,-130.79) (320,-129.85) (325,-129.04) (330,-128.77) (335,-128.90) (340,-128.02) (345,-127.14) (350,-127.00) (355,-126.22) (360,-125.90) (365,-125.92) (370,-126.11) (375,-126.38) (380,-126.67) (385,-126.99) (390,-127.30) (395,-127.49) (400,-127.61) (405,-127.66) (410,-127.67) (415,-127.65) (420,-127.54) (425,-126.67) (430,-126.09) (435,-124.72) (440,-123.60) (445,-122.72) (450,-122.08) (455,-121.83) (460,-121.81) (465,-121.78) (470,-121.84) (475,-122.09) (480,-122.01) (485,-122.16) (490,-122.54) (495,-123.21) (500,-124.12) (505,-124.51) (510,-125.02) (515,-125.78) (520,-126.78) (525,-127.34) (530,-127.42) (535,-127.42) (540,-127.78) (545,-128.48) (550,-129.75) (555,-131.20) (560,-132.83) (565,-134.65) (570,-136.72) (575,-139.02) (580,-141.56) (585,-144.34) (590,-147.36) (595,-150.62) (600,-154.12) (605,-157.86) (610,-161.84) (615,-166.85) (620,-172.15) (625,-177.68) (630,-183.44) (635,-189.36) (640,-195.45) (645,-201.70) (650,-208.12) (655,-214.68) (660,-221.64) (665,-228.69) (670,-235.86)};
+\draw[sea,thick,dashed] plot coordinates {(0,-99.35) (5,-98.56) (10,-98.09) (15,-97.03) (20,-95.76) (25,-94.47) (30,-93.21) (35,-92.00) (40,-90.87) (45,-93.80) (50,-96.68) (55,-99.39) (60,-101.90) (65,-103.98) (70,-105.47) (75,-106.47) (80,-106.65) (85,-106.35) (90,-105.87) (95,-106.51) (100,-107.43) (105,-107.94) (110,-109.40) (115,-109.56) (120,-109.35) (125,-108.99) (130,-108.84) (135,-109.10) (140,-108.87) (145,-108.37) (150,-107.88) (155,-107.34) (160,-107.29) (165,-106.37) (170,-105.70) (175,-106.11) (180,-106.79) (185,-106.11) (190,-104.50) (195,-103.20) (200,-104.28) (205,-105.84) (210,-107.61) (215,-108.55) (220,-109.32) (225,-110.33) (230,-110.87) (235,-111.13) (240,-111.19) (245,-111.12) (250,-110.95) (255,-111.03) (260,-110.81) (265,-110.83) (270,-110.44) (275,-109.91) (280,-109.66) (285,-106.12) (290,-102.82) (295,-103.68) (300,-105.39) (305,-107.24) (310,-109.06) (315,-110.78) (320,-112.33) (325,-113.65) (330,-114.73) (335,-115.56) (340,-116.92) (345,-118.05) (350,-118.19) (355,-119.11) (360,-118.58) (365,-118.38) (370,-118.28) (375,-118.06) (380,-118.14) (385,-118.40) (390,-118.29) (395,-118.22) (400,-118.01) (405,-118.00) (410,-118.24) (415,-117.64) (420,-117.28) (425,-118.02) (430,-118.77) (435,-119.94) (440,-121.58) (445,-124.08) (450,-126.78) (455,-129.67) (460,-127.65) (465,-126.33) (470,-124.99) (475,-122.77) (480,-120.29) (485,-117.80) (490,-115.75) (495,-114.92) (500,-114.72) (505,-114.77) (510,-114.94) (515,-115.32) (520,-115.99) (525,-119.22) (530,-124.99) (535,-124.29) (540,-124.52) (545,-124.95) (550,-127.28) (555,-128.89) (560,-130.31) (565,-131.93) (570,-133.02) (575,-133.81) (580,-134.66) (585,-135.53) (590,-136.40) (595,-135.82) (600,-135.16) (605,-134.44) (610,-133.90) (615,-133.44) (620,-132.72) (625,-132.10) (630,-131.49) (635,-130.89) (640,-130.28) (645,-129.70) (650,-129.10) (655,-128.70) (660,-128.54) (665,-128.62) (670,-128.18) (675,-127.67) (680,-127.41) (685,-126.82) (690,-126.46) (695,-126.99) (700,-130.05) (705,-133.35) (710,-133.99) (715,-134.85) (720,-135.95) (725,-137.27) (730,-138.47) (735,-139.88) (740,-141.53) (745,-141.55) (750,-141.52) (755,-141.48) (760,-141.55) (765,-141.39) (770,-141.48) (775,-141.76) (780,-142.28) (785,-142.46) (790,-142.83) (795,-142.44) (800,-141.98) (805,-141.49) (810,-141.00) (815,-140.50) (820,-140.03) (825,-139.52) (830,-139.02) (835,-138.43) (840,-137.77) (845,-137.00) (850,-136.09) (855,-135.10) (860,-134.12) (865,-133.23) (870,-132.45) (875,-131.74) (880,-131.11) (885,-129.86) (890,-128.87) (895,-127.15) (900,-125.47) (905,-123.65) (910,-121.79) (915,-119.96) (920,-118.25) (925,-116.67) (930,-115.12) (935,-113.63) (940,-112.28) (945,-110.96) (950,-109.74) (955,-108.49) (960,-107.23) (965,-106.07) (970,-105.02) (975,-104.17) (980,-103.08) (985,-102.02) (990,-100.91) (995,-100.72) (1000,-101.54)};
+\draw[rust,very thick](400,190)--(465,190)node[right,font=\small]{Original};
+\draw[sea,thick,dashed](655,190)--(720,190)node[right,font=\small]{One step ahead};
+\node at (500,-288){Time since release (ms)};
+\end{tikzpicture}
+\caption{Two runs with seed 845239 on identical time and height scales. The vertical dotted line marks 970 ms. The original trace ends at first ground contact.}
+\end{figure}
+
+At 900 ms, $|n_z|$ was about 0.298 in the original and 0.141 after the change. The lowest points were 80.9 and 99.8 mm above ground. A center difference of just over a millimeter hid a clearance difference of almost two centimeters. At 970 ms the original center was still 80.6 mm high, but $|n_z|$ had risen to 0.656 and one end hit the ground. Slightly negative clearance reflects discrete sampling and the small penetration allowed by the contact model.
+
+On seed 845243 both versions first touched the same thumb segment at 315 ms. This time the advanced version hit the ground at 765 ms. Earlier first contact alone cannot explain the changes. A useful next experiment would keep earlier commands fixed and adjust one finger during a predetermined interval after expected contact. Compare tilt and clearance. To respect the observation rule, set the interval before execution without reading contact flags at runtime.
+
+The choice of measurement guided the investigation. Suspecting a late catch, we checked first-contact time. Equal times led us to compare contact locations. When center height failed to predict ground contact, we added tilt. Programs can compute each diagnostic from the logs. Each answers a different question, so there is no need to combine them into one weighted reward.
+
+\subsection{From debugging to the next search}
+Two drops help diagnose individual cases. To isolate height, vary release height while holding orientation and other conditions fixed. If the best advance varies systematically with height, encode that hypothesis in the next program. Starting from phase $\phi(e)$, try the following near a reference reading $h_\ast$.
+\[
+ \phi'(e)=\phi(e)+a+b(e_2-h_\ast).
+\]
+The parameter $a$ shifts every drop and $b$ changes sensitivity to height. With $h_\ast=0.20$, preserving phase at $e_2=0.20$ and advancing one step at $e_2=0.22$ gives $a=0,b=50$. Those values follow from our proposed conditions. Their effectiveness still needs testing.
+
+Compare several slopes on common development samples. Eliminate clearly unsuitable versions, then retest survivors on fresh drops. Repeated selection on one batch can adapt the program to those samples even without reading the seeds. Freezing before blind evaluation helps the reported result reflect performance on new drops.
+
+We already know there are eight poses and an adjustable phase. Starting from scratch requires choosing a representation. Independent targets for a minute require $3000\times22=66000$ numbers per drop. A 48-step cycle requires $48\times22=1056$. Sharing a pose across six steps leaves 176 angles. This illustrates the value of representation. It cannot establish that the author searched these options in order or explain the choice of eight poses.
+
+\section{Scope of the results}
+In the \href{https://trinkle23897.github.io/beating-neural-nets/\#zh-appendix-unitree}{experimental appendix}, the author reports 913 successes in 1,024 independent drops with a 16 mm pen. Increasing the diameter to 17.6 mm under the same conditions reduced successes to 869. Using an eight-second simulated trajectory from the original pen and the new diameter to adjust the grip raised the result to 923. The quoted 1.3 seconds covers computing new joint angles and writing the program once the trajectory was available. Total research time remains unknown.
+
+The fixed technique still handles many drops with a slightly thicker pen. The comparison leaves changes in material, mass distribution, and external disturbances untested. Our phase experiment also used one simulation model. Assessing reliability on hardware requires accounting for sensor latency, motor differences, and discrepancies between simulated and physical contact.
+
+The engineer chose the model, observation schedule, and acceptance criteria, then requested checks for genuine spinning after seeing an initial version. The agent chose how to represent motion, extract feedback from failures, and revise the code. The final 365 bytes reveal the resulting control law. To study the development process itself, future experiments should preserve each version before and after revision, the trajectories that motivated the edit, and results on fresh samples. Those records could explain how a failed catch suggested a new technique.
+
+\subsection*{Sources and reproduction}
+This study draws on the author's \href{https://trinkle23897.github.io/beating-neural-nets/}{article} and \src{REPRODUCE.zh.md}{reproduction guide} at revision \texttt{0a8b3111993b}. See the \href{https://mujoco.readthedocs.io/en/stable/computation/index.html}{MuJoCo documentation} for dynamics and constraint solving. Model parameters come from the \src{unitree/README.md}{published scene}. The \src{unitree/365b.py}{policy} and \src{unitree/eval.py}{independent CPU evaluator} are available separately.
+
+The paired trials used Python 3.12, NumPy 2.2.6, and MuJoCo 3.15.0. The supplied \texttt{shift.py} changes only the starting point of the loop. The script \texttt{compare.sh} sets the three offsets. Three output files record turn counts and pass flags for checking the table.
+
+\end{document}

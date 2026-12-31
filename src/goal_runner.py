@@ -221,7 +221,13 @@ class Server:
             self.update(self.call("thread/goal/get", **args)["goal"])
             if self.turn or self.count != before or self.goal != "active":
                 continue
-            text = task if not self.count else "继续执行当前 Goal，遵守原任务和限制。"
+            text = task
+            if self.count:
+                text = (
+                    "Continue the current Goal under the original task constraints."
+                    if os.environ.get("HL_LANGUAGE") == "en"
+                    else "继续执行当前 Goal，遵守原任务和限制。"
+                )
             result = self.call(
                 "turn/start", **args, input=[dict(type="text", text=text)]
             )

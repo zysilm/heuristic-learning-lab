@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HL Lab · Dexterous Hand Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153333;background:#f3f5f2;font:14px/1.6 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;--c:#00786a;--d:#153333;--m:#647775;--b:#dee5e1}
+header{background:#102e2d;color:white}header>div,main{max-width:1380px;margin:auto;padding:0 4%}header>div,.row,.between{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.between{justify-content:space-between}header>div{min-height:68px;padding-block:12px}.logo{font-size:21px;font-weight:650;letter-spacing:-.7px}.tag,small,.muted,label{font-size:12px;color:var(--m)}header span{font-size:12px;color:#b8d2cd}nav{display:flex;gap:22px;margin-left:auto}nav a{font-size:13px;color:white;text-decoration:none}a{color:var(--c)}nav a:hover{color:#c6f18c}
+main{padding-bottom:90px}h1{font-size:28px;letter-spacing:-.6px;margin:0}h2{font-size:19px;margin:0}h3{font-size:15px;margin:0}section{margin-top:24px;scroll-margin-top:12px}.eyebrow{font:600 11px/1.8 ui-monospace,monospace;letter-spacing:1.6px;color:var(--c)}
+button,select,input{font:inherit;min-width:0}button,select{cursor:pointer;border:1px solid #d5dfda;border-radius:8px;padding:7px 12px;background:white;color:var(--d);max-width:100%;font-size:13px}button:hover,select:hover{border-color:var(--c)}button:focus-visible,select:focus-visible{outline:2px solid #74b7af}button.primary,.on{background:var(--c);color:white;border-color:transparent}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}.card{background:white;border:1px solid var(--b);border-radius:14px;padding:18px 22px;min-width:0;box-shadow:0 2px 6px #15333303}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.stats .card:first-child{background:#143c3a;color:#c3ef97}.stats .card:first-child small{color:#e1f4ee}.stats b{font-weight:550;font-size:30px;letter-spacing:-1px;display:block;margin-top:6px}
+.chart svg{display:block;width:100%;height:auto}.chart{margin:6px -5px 0}.scroll{overflow:auto;max-height:420px;margin-top:14px}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:13px;text-align:right}td,th{padding:10px 12px;border-bottom:1px solid #eef2ef}th{position:sticky;top:0;background:#f4f7f5;font-weight:500;color:var(--m);font-size:12px}td:first-child,th:first-child,.left{text-align:left}.left{max-width:320px;overflow:hidden;text-overflow:ellipsis}tr[data-id]{cursor:pointer}tr:hover td,tr.active td{background:#eef8f3}td button{padding:3px 9px}td a{text-decoration:none}.tag{border-radius:5px;padding:4px 8px;background:#eef2f1}.ok{color:#076b55;background:#dff5e7}.bad{color:#a84925;background:#fff0e8}.empty{display:grid;place-items:center;padding:34px 12px;color:var(--m);font-size:13px;text-align:center}.chart .empty{min-height:170px}.wrap{overflow-wrap:anywhere;white-space:pre-wrap}.gap{margin-top:14px}pre{background:#122d2d;color:#dcf6e8;border-radius:9px;padding:14px;font:12px/1.75 ui-monospace,monospace;overflow:auto;max-height:365px;margin-bottom:0}summary{cursor:pointer}details{margin-top:16px}del,ins{text-decoration:none;display:block;padding:0 4px}del{background:#613636}ins{background:#225444}.mono{font-family:ui-monospace,monospace}
+video{width:100%;background:#102e2d;display:block;border-radius:10px;aspect-ratio:4/3}input[type=range]{accent-color:var(--c);width:100%}canvas{width:100%;height:130px;display:block;cursor:crosshair}.message{color:#a84925}
+@media(max-width:850px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats b{font-size:24px}.card{padding:15px}nav{gap:16px;margin-left:0}h1{font-size:24px}}
+</style></head>
+<body><header><div>
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#c3ef97" stroke-width="2.3" stroke-linecap="round"><ellipse cx="16" cy="16" rx="14" ry="7" transform="rotate(-36 16 16)"/><path d="M7 4L25 28"/><circle cx="16" cy="16" r="2" fill="#c3ef97"/></svg>
+<div class="logo">HL Lab</div><span> / Dex5-S · Pen Spinning</span>
+<nav><a href="#overview">Overview</a><a href="#history">Run history</a><a href="#detail">Policy analysis</a><a href="#compare">Compare versions</a></nav>
+</div></header>
+<main><section id="overview" class="between"><div><div class="eyebrow">HEURISTIC LEARNING  /  CPU</div><h1>Dexterous Hand Lab</h1></div>
+<div class="row"><small id="synced"></small><button onclick="reload()">↻ Refresh</button></div></section>
+<div id="error" role="alert" class="message"></div>
+<section class="card"><div class="between"><h2>Codex research sessions</h2><select id="session" onchange="drawLab()"></select><a href="http://127.0.0.1:8765/">Back to dashboard ↗</a></div>
+<p class="muted">Start research from the dashboard. Short trials show motion and do not count toward the full-minute pass rate.</p><div id="labdata"></div></section>
+<div class="grid stats" id="stats"></div>
+<div class="grid"><div class="card"><div class="between"><h3>Development pass rate</h3><small>X-axis · Run ID</small></div><div id="trend" class="chart"></div></div>
+<div class="card"><div class="between"><h3>Program size and pass rate</h3><small>X-axis · Bytes  / Green line · Pareto frontier</small></div><div id="pareto" class="chart"></div></div></div>
+<p class="muted">Charts include only full-minute development runs with a pass rate. Samples may vary across runs. Compare policies on shared seeds.</p>
+<section class="card" id="history"><div class="between"><h2>Run history</h2><small>Select a run to inspect trajectories, source code, and logs.</small></div><div id="runs"></div></section>
+<section id="detail"></section>
+<section id="compare" class="card"><h2>Compare versions</h2><div class="row gap"><label for="base">Baseline</label><select id="base"></select><label for="alt">Candidate</label><select id="alt"></select><button class="primary" onclick="compareRuns()">Compare</button></div><div id="diff"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id), put=(id,v)=>$(id).innerHTML=v,
+esc=x=>String(x??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c])),
+num=(v,d=2)=>v==null||!Number.isFinite(+v)?'—':(+v).toFixed(d),pct=v=>v==null?'—':num(v*100,1)+'%',
+blank=t=>'<div class="empty">'+esc(t)+'</div>',tab=(cols,body)=>'<div class="scroll"><table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>',
+pill=(s,c='')=>'<span class="tag '+c+'">'+esc(s)+'</span>',
+stat=(k,v)=>'<div class="card"><small>'+k+'</small><b>'+v+'</b></div>',
+get=async u=>{let r=await fetch('/api/'+u,{cache:'no-store'});if(!r.ok)throw Error('Request failed '+r.status);return r.json()},
+title=r=>'#'+r.id+' '+esc(r.name), opts=arr=>arr.map(r=>'<option value="'+r.id+'">'+title(r)+'</option>').join('')
+let runs=[],selected,detailToken=0,traceToken=0,cmpToken=0
+function chart(id,list,pareto){
+ if(!list.length){put(id,blank('No full-minute runs yet'));return}
+ let key=pareto?'bytes':'id', data=list.slice().sort((a,b)=>a[key]-b[key]||b.rate-a.rate),
+ lo=data[0][key],hi=data.at(-1)[key],x=v=>lo==hi?273:46+(v-lo)*453/(hi-lo),y=v=>164-146*v
+ let best=-1,path=[],s='<svg viewBox="0 0 532 200" style="font:11px system-ui;fill:#647775">'
+ for(let i=0;i<=4;i++)s+='<path d="M44 '+y(i/4)+'h458" stroke="#e1e9e4"/><text x="36" text-anchor="end" y="'+(y(i/4)+4)+'">'+i*25+'%</text>'
+ for(let v of new Set(Array.from({length:5},(_,i)=>Math.round(lo+(hi-lo)*i/4))))s+='<text x="'+x(v)+'" y="188" text-anchor="middle">'+v+'</text>'
+ for(let r of data)if(!pareto||r.rate>best){path.push(x(r[key])+','+y(r.rate));best=r.rate}
+ s+='<polyline stroke="#138574" stroke-width="2" fill="none" points="'+path.join(' ')+'"/>'
+ for(let r of data)s+='<circle style="cursor:pointer" onclick="openRun('+r.id+')" cx="'+x(r[key])+'" cy="'+y(r.rate)+'" r="5" fill="'+(r.id==selected?'#ea8a42':'#138574')+'" stroke="white"><title>'+title(r)+' · '+pct(r.rate)+' · '+r.bytes+' B</title></circle>'
+ put(id,s+'</svg>')
+}
+function overview(){
+ let full=runs.filter(r=>r.rate!=null&&r.steps==3000&&r.bytes!=null)
+ put('stats',stat('Best development pass rate',full.length?pct(Math.max(...full.map(r=>r.rate))):'—')+stat('Recorded runs',runs.length)+stat('Planned drops',runs.reduce((a,b)=>a+(+b.trials||0),0).toLocaleString())+stat('Total runtime',num(runs.reduce((a,b)=>a+(+b.elapsed||0),0)/60,1)+' min'))
+ chart('trend',full,false);chart('pareto',full,true)
+ put('runs',runs.length?tab(['ID','<span style="float:left">Run name</span>','Status','Parent','Trials','Duration / trial','Pass rate','Bytes','Runtime','Recorded'],runs.map(r=>'<tr data-id="'+r.id+'" class="'+(selected==r.id?'active':'')+'" onclick="openRun('+r.id+')"><td><a href="#detail">#'+r.id+'</a></td><td class="left">'+esc(r.name)+'</td><td>'+pill(r.status,['completed','done'].includes(r.status)?'ok':r.status=='failed'?'bad':'')+'</td><td>'+(r.parent?'#'+r.parent:'—')+'</td><td>'+r.trials+'</td><td>'+num(r.steps/50,2)+' s</td><td>'+pct(r.rate)+'</td><td>'+(r.bytes??'—')+'</td><td>'+num(r.elapsed,1)+' s</td><td>'+esc(String(r.created).replace('T',' ').slice(0,19))+'</td></tr>').join('')):blank('No runs yet. Run a development experiment and refresh this page.'))
+}
+async function reload(){
+ try{runs=(await get('runs')).sort((a,b)=>b.id-a.id);overview();put('error','')
+ for(let id of ['base','alt']){let old=$(id).value;put(id,opts(runs));if(old)$(id).value=old}
+ if(runs.length){if(!selected){$('base').value=runs[0].parent||runs[1]?.id||runs[0].id}await openRun(selected||runs[0].id,false)}
+ $('synced').textContent='Updated at '+new Date().toLocaleTimeString()
+ }catch(e){$('error').textContent=e.message}
+}
+function outcome(t,r){return t.warning?pill('Warning','bad'):r.steps<3000?pill('Short trial'):t.passed?pill('Pass','ok'):pill('Fail','bad')}
+async function openRun(id,jump=true){
+ const token=++detailToken;traceToken++;selected=id;overview()
+ put('detail',blank('Loading run…'));if(jump)$('detail').scrollIntoView()
+ try{
+ let r=await get('runs/'+id);if(token!==detailToken)return
+ let traces=r.traces||[],res=r.results||[]
+ put('detail','<div class="between"><h2 class="wrap">'+title(r)+'</h2><button onclick="useCompare()">Use as candidate ↓</button></div><div class="grid"><div class="card"><h3>Hypothesis</h3><div class="wrap gap">'+esc(r.hypothesis||'None provided')+'</div></div><div class="card"><h3>Findings</h3><div class="wrap gap">'+esc(r.notes||'None provided')+'</div></div></div>'+
+ '<div class="card gap"><div class="between"><h3>Drop details</h3><small>Times in seconds · Short trials are excluded from pass rates</small></div>'+
+ (res.length?tab(['Seed','Result','Effective turns','Survival time','First contact','Final spin rate (rad/s)','Control steps','Replay'],res.map(t=>'<tr><td>'+t.seed+'</td><td>'+outcome(t,r)+'</td><td>'+num(t.turns)+'</td><td>'+num(t.survival,3)+'</td><td>'+num(t.contact,3)+'</td><td>'+num(t.end_speed)+'</td><td>'+t.steps+'</td><td>'+(traces.includes(t.seed)?'<button onclick="chooseTrace('+t.seed+')">Replay</button>':'—')+'</td></tr>').join('')):blank('No drops recorded'))+'</div>'+
+ (traces.length?'<div class="card gap" id="player"><div class="between"><h3>Trajectory inspector</h3><select id="seed" onchange="trace()">'+traces.map(x=>'<option value="'+x+'">Seed '+x+'</option>').join('')+'</select></div><div id="plots"></div></div>':'')+
+ '<div class="card gap"><h3>Research records</h3><details><summary>Policy source · '+(r.bytes??'—')+' B</summary><pre>'+esc(r.source||'Source unavailable')+'</pre></details><details><summary>Event log · '+(r.logs||[]).length+'</summary><pre>'+esc((r.logs||[]).map(l=>JSON.stringify(l)).join('\n')||'No logs')+'</pre></details></div>')
+ if(traces.length)trace()
+ }catch(e){if(token==detailToken)put('detail',blank(e.message))}
+}
+function useCompare(){let r=runs.find(x=>x.id==selected);$('alt').value=selected;$('base').value=r.parent||runs.find(x=>x.id<selected)?.id||runs.at(-1).id;$('compare').scrollIntoView();compareRuns()}
+function chooseTrace(seed){$('seed').value=seed;trace();$('player').scrollIntoView()}
+async function trace(){
+ let token=++traceToken, key=selected+'/'+$('seed').value
+ put('plots',blank('Loading trajectory…'))
+ try{
+ let {time,q,target}=await get('trace/'+key)
+ if(token!=traceToken)return
+ let last=time.length-1, duration=time[last]
+ put('plots','<div class="grid"><div><video id="vid" muted controls playsinline preload="none"></video><button class="gap" id="load">Render and play</button> <small id="msg">Video renders on demand</small><p class="mono" id="stamp"></p><input aria-label="Timeline" type="range" min="0" max="'+last+'" value="0" id="cursor"><div class="between"><small>0 s</small><small>'+num(duration,3)+' s</small></div></div><div><h3>Pen center · m</h3><div id="xyz"></div><canvas id="center"></canvas><div class="between"><h3>Joint angle · rad</h3><select id="joint">'+Array.from({length:22},(_,i)=>'<option value="'+i+'">Joint '+i+'</option>').join('')+'</select></div><div id="ref"></div><canvas id="angle"></canvas></div></div>')
+ let v=$('vid'),c=$('cursor'),colors=['#00786a','#d7782e','#615cc3'],series=[]
+ $('load').onclick=async()=>{if(!v.src){$('msg').textContent='Rendering…';v.src='/api/video/'+key}
+ try{await v.play()}catch(e){if(token==traceToken)$('msg').textContent='Check video rendering status'}}
+ function plot(id,legend,labels,values){
+ let canvas=$(id),lo=Infinity,hi=-Infinity
+ for(let arr of values)for(let y of arr){if(Number.isFinite(y)){lo=Math.min(lo,y);hi=Math.max(hi,y)}}
+ if(hi-lo<.001){hi+=.001;lo-=.001}
+ canvas.onclick=e=>seek(Math.round(Math.min(1,Math.max(0,(e.offsetX-51)/(canvas.clientWidth-60)))*last))
+ return i=>{
+ let w=canvas.clientWidth,h=130,x=j=>51+j*(w-60)/(last||1),y=z=>10+(hi-z)*98/(hi-lo)
+ canvas.width=w*2;canvas.height=h*2
+ let ctx=canvas.getContext('2d');ctx.scale(2,2);ctx.font='11px monospace'
+ for(let r=0;r<=2;r++){let z=lo+(hi-lo)*r/2;ctx.fillStyle='#68817a';ctx.fillText(num(z,3),0,y(z)+4);ctx.fillStyle='#e2e8e4';ctx.fillRect(51,y(z),w-60,1)}
+ values.forEach((arr,k)=>{ctx.beginPath();ctx.strokeStyle=colors[k];ctx.lineWidth=1.6
+ for(let j=0;j<arr.length;j+=Math.max(1,Math.floor(arr.length/(2*w))))ctx.lineTo(x(j),y(arr[j]))
+ ctx.stroke()})
+ ctx.fillStyle='#153333';ctx.fillRect(x(i),4,1,112)
+ put(legend,labels.map((s,k)=>'<small style="color:'+colors[k]+'">'+s+' '+num(values[k][i],4)+'</small>').join(' '))
+ }}
+ const position=plot('center','xyz',['X','Y','Z'],[22,23,24].map(k=>q.map(a=>a[k])))
+ function draw(i){c.value=i;$('stamp').textContent='t = '+num(time[i],3)+' s';series.forEach(fn=>fn(i))}
+ function change(){let j=+$('joint').value;series=[position,plot('angle','ref',['Actual','Target'],[q.map(a=>a[j]),target.map(a=>a[j])])];draw(+c.value)}
+ function seek(i){v.pause();draw(i);if(v.duration)v.currentTime=v.duration*i/(last||1)}
+ c.oninput=()=>seek(+c.value);$('joint').onchange=change;change()
+ v.onloadedmetadata=()=>{if(token!=traceToken)return;v.currentTime=v.duration*(+c.value)/(last||1);$('msg').textContent='Synced';$('load').textContent='Play'}
+ function tick(){if(token!=traceToken)return;if(v.duration)draw(Math.min(last,Math.round(v.currentTime/v.duration*last)));if(!v.paused&&!v.ended)requestAnimationFrame(tick)}
+ v.onplay=tick;v.onseeked=()=>{if(v.paused)tick()};v.onended=()=>draw(last)
+ window.onresize=()=>{if(token==traceToken)draw(+c.value)}
+ }catch(e){if(token==traceToken)put('plots',blank(e.message))}
+}
+function changes(a,b){
+ let x=(a||'').split('\n'),y=(b||'').split('\n'),i=0,k=0
+ while(i<x.length&&i<y.length&&x[i]===y[i])i++
+ while(k<Math.min(x.length,y.length)-i&&x.at(-1-k)===y.at(-1-k))k++
+ if(i==x.length&&i==y.length)return blank('Identical source code')
+ return '<pre>'+esc(x.slice(0,i).join('\n'))+'<del>'+esc(x.slice(i,x.length-k).map(z=>'− '+z).join('\n'))+'</del><ins>'+esc(y.slice(i,y.length-k).map(z=>'+ '+z).join('\n'))+'</ins>'+esc(x.slice(x.length-k).join('\n'))+'</pre>'
+}
+async function compareRuns(){
+ let token=++cmpToken
+ if(!$('base').value||$('base').value==$('alt').value)return put('diff',blank('Select two different runs'))
+ put('diff',blank('Loading comparison…'))
+ try{
+ let [a,b]=await Promise.all(['base','alt'].map(id=>get('runs/'+$(id).value)))
+ if(token!==cmpToken)return
+ let other=new Map(b.results.map(t=>[t.seed,t])),pairs=a.results.filter(t=>other.has(t.seed)).map(t=>[t,other.get(t.seed)]),full=a.steps==3000&&b.steps==3000
+ put('diff','<p>Shared seeds '+pairs.length+' · '+(full?'Improved '+pairs.filter(([x,y])=>!x.passed&&y.passed).length+' · Regressed '+pairs.filter(([x,y])=>x.passed&&!y.passed).length:'Short trials included. Full-minute pass rates cannot be compared.')+'</p>'+
+ (pairs.length?tab(['Seed','Baseline result','Candidate result','Baseline turns','Candidate turns','Baseline survival / s','Candidate survival / s'],pairs.map(([x,y])=>'<tr><td>'+x.seed+'</td><td>'+outcome(x,a)+'</td><td>'+outcome(y,b)+'</td><td>'+num(x.turns)+'</td><td>'+num(y.turns)+'</td><td>'+num(x.survival)+'</td><td>'+num(y.survival)+'</td></tr>').join('')):'')+
+ '<h3 class="gap">Source changes · '+a.bytes+' → '+b.bytes+' B</h3>'+changes(a.source,b.source))
+ }catch(e){put('diff',blank(e.message))}
+}
+</script><script src="/live.js"></script></body></html>

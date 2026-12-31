@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parallel Parking Playground · HL Lab</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Parallel Parking Playground</h1>
+      <p>
+        Drag the blue car or use the sliders to set the starting pose and space
+        length. Trials do not affect official results.
+      </p>
+      <div class="layout">
+        <section>
+          <strong id="policy">Loading policy…</strong>
+          <small id="meta" role="status"></small>
+          <div class="row">
+            <label for="seed">Scenario seed</label
+            ><button id="reset" disabled>Reset</button>
+          </div>
+          <div class="seed-controls">
+            <input
+              id="seed"
+              type="number"
+              min="0"
+              max="4294967295"
+              value="7"
+            /><button id="load">Load</button
+            ><button id="dice">Randomize</button>
+          </div>
+          <small id="error" role="alert" hidden></small>
+          <div id="controls"></div>
+          <small id="note">Position refers to the rear axle center.</small>
+          <button id="run" disabled>Run parking trial</button
+          ><small
+            >Only run trusted Python code. Each trial runs in a separate macOS
+            sandbox.</small
+          >
+        </section>
+        <div>
+          <div class="road">
+            <div class="row">
+              <strong id="status" role="status">Loading scene…</strong
+              ><span>Top view · 10 Hz</span>
+            </div>
+            <canvas
+              width="1400"
+              height="700"
+              aria-label="Top view of the cars and space. Drag the blue car or use the position sliders."
+            ></canvas>
+            <div class="legend">
+              <span>Your car</span><span>Parking space</span
+              ><span>Rear axle path</span>
+            </div>
+          </div>
+          <div class="row summary">
+            <strong id="result" role="status">Adjust the starting pose</strong>
+            <button id="edit" hidden>Edit start</button>
+          </div>
+          <section class="bar">
+            <button id="play" disabled>Play</button
+            ><input
+              id="seek"
+              type="range"
+              min="0"
+              max="0"
+              value="0"
+              aria-label="Replay position"
+              disabled
+            /><output id="clock">0.0 s</output
+            ><select id="speed" aria-label="Playback speed">
+              <option>0.5×</option>
+              <option>1×</option>
+              <option>2×</option>
+              <option selected>4×</option>
+              <option>8×</option>
+            </select>
+          </section>
+          <section class="stats">
+            <div>Speed<b id="v"></b></div>
+            <div>Steering<b id="d"></b></div>
+            <div>Heading<b id="h"></b></div>
+            <div>Shifts<b id="shifts"></b></div>
+            <div>Hold<b id="hold"></b></div>
+          </section>
+          <p>
+            Stop fully inside the green area, facing forward within 5° for 0.5
+            s. Avoid contact and finish within 45 s.
+          </p>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

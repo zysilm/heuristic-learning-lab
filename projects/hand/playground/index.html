@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dex5-S Playground · HL Lab</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Drop playground</h1>
+      <p>
+        Explore a single simulated drop. These trials stay separate from the
+        independent evaluation.
+      </p>
+      <div class="layout">
+        <form id="settings">
+          <fieldset disabled id="controls">
+            <label for="policy">Controller</label>
+            <select id="policy" required></select>
+            <small id="identity">Loading controllers…</small>
+            <div class="row">
+              <h2>Release pose</h2>
+              <button id="random" type="button">Randomize</button>
+            </div>
+            <div id="sliders"></div>
+            <label for="seed">Camera noise seed</label>
+            <input
+              id="seed"
+              type="number"
+              value="10"
+              min="0"
+              max="4294967295"
+              required
+            />
+            <p class="hint">
+              Only run controllers you trust. Run drop sends one noisy
+              observation to the selected Python policy in the Mac judge
+              sandbox.
+            </p>
+            <button id="run" type="button">Run drop</button>
+          </fieldset>
+        </form>
+        <section>
+          <div class="stage">
+            <canvas aria-label="Rotatable 3D hand and pen"></canvas>
+            <div class="toolbar">
+              <button id="reset">Orbit</button><button id="top">Top</button
+              ><button id="side">Side</button
+              ><button id="near" aria-label="Zoom in">+</button
+              ><button id="far" aria-label="Zoom out">−</button>
+            </div>
+            <span id="caption">Drag to rotate · Scroll to zoom</span>
+          </div>
+          <div class="transport">
+            <button id="play" disabled>Play</button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              value="0"
+              id="time"
+              aria-label="Replay position"
+              disabled
+            />
+            <output id="clock">0.00 s</output>
+            <select aria-label="Playback speed" id="speed">
+              <option value="0.1">0.1×</option>
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+          <aside aria-live="polite" id="status">Loading simulation…</aside>
+          <div class="metrics">
+            <div>Effective turns<b id="turns">—</b></div>
+            <div>First contact<b id="touch">—</b></div>
+            <div>Survival<b id="survival">—</b></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

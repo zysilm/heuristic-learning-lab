@@ -1,7 +1,50 @@
-"""Install trusted project resources independently of research."""
+"""Install reviewed project resources independently of research."""
 
-import argparse, subprocess, sys
-from .runtime import PROJECTS, ID, read_project
+import argparse
+import shutil
+import subprocess
+import sys
+import tomllib
+
+from .runtime import ID, PROJECTS, ROOT, check_assets, read_project
+
+
+def prepare(project=None):
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    trusted = config.get("tool", {}).get("hl-lab", {}).get("auto_prepare", [])
+    if project:
+        entries = [PROJECTS / project]
+    else:
+        entries = sorted(
+            (path.parent for path in PROJECTS.glob("*/project.toml")),
+            key=lambda path: (path.name not in trusted, path.name),
+        )
+    for p in entries:
+        meta = read_project(p)
+        script = p / "prepare.py"
+        if script.is_symlink():
+            raise ValueError("Linked installer")
+        if script.is_file():
+            if not project and p.name not in trusted:
+                print(f"Review {script}, then run ./hl setup {p.name}")
+                continue
+            subprocess.run([sys.executable, "-B", str(script)], cwd=p, check=True)
+        elif meta["template"] in trusted and p.name != meta["template"]:
+            # Older environment copies lacked installers and required_files.
+            source = PROJECTS / meta["template"]
+            if not project and not (source / "project.toml").is_file():
+                continue
+            original = read_project(source)
+            check_assets(source, original)
+            for name in original["requiredFiles"]:
+                dest = p / "workspace" / name
+                if dest.resolve() != p.resolve() / "workspace" / name:
+                    raise ValueError("Linked destination")
+                if not dest.exists():
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(source / "workspace" / name, dest)
+        if project or p.name in trusted:
+            check_assets(p, meta)
 
 
 def main():
@@ -10,22 +53,7 @@ def main():
     args = parser.parse_args()
     if args.project and not ID.fullmatch(args.project):
         parser.error("Invalid project ID")
-    for p in [PROJECTS / args.project] if args.project else sorted(PROJECTS.iterdir()):
-        if not args.project and not (p / "project.toml").is_file():
-            continue
-        meta = read_project(p)
-        script = p / "prepare.py"
-        if script.is_symlink():
-            parser.error("Linked installer")
-        if script.is_file():
-            if args.project or p.name == "hand":
-                subprocess.run([sys.executable, "-B", str(script)], cwd=p, check=True)
-            else:
-                print(f"Review {script}, then run ./hl setup {p.name}")
-        elif meta["template"] == "hand":
-            from projects.hand.assets import prepare
-
-            prepare(p / "workspace")
+    prepare(args.project)
 
 
 if __name__ == "__main__":

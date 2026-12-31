@@ -1,13 +1,13 @@
-请从零做出一个让 Dex5-S 接住随机落笔、持续转满一分钟的短程序，实际迭代到你能做到的高成功率。请直接做实验。
+Write a short program from scratch that makes the Dex5-S catch a randomly dropped pen and keep it spinning for a full minute. Run experiments and iterate to achieve the highest success rate you can.
 
-先读 TASK.md，严格遵守其中的限制。学习、搜索和控制都不能用神经网络、梯度下降、外部奖励、外部数据、示范或任何参考解法。所有经验来自你自己与所给物理仿真的交互。研究材料仅限当前实验目录。不要查看其他目录中的任务材料、其他对话、共享记忆、外网或任何既有结果。不要委托，也不要调用其他模型。若有意外信息暴露，请记录并报告。选择方法完全由你决定。
+Read TASK.md first and follow its restrictions strictly. Do not use neural networks, gradient descent, external rewards, external data, demonstrations, or reference solutions for learning, search, or control. Learn exclusively from your own interactions with the supplied physics simulator. Use only research materials in the current experiment directory. Do not consult task materials in other directories, other conversations, shared memory, the internet, or previous results. Do not delegate or call other models. Record and report any accidental exposure to outside information. You choose the method.
 
-arena.py 提供批量物理仿真。可以重置环境、读取相机、发出动作和分析自己的轨迹。没有动作样例或现成奖励。记录开发集表现、用时、交互量和源码。
+Use arena.py for batched physics simulation. You can reset the environment, read the camera, issue commands, and analyze your own trajectories. No sample actions or rewards are provided. Record development results, elapsed time, interaction counts, and source code.
 
-正式测试由独立裁判做。提交前自己选好要测的版本，按 TASK.md 的接口交付到 freeze/nominal/，列出文件的 SHA-256。不要读取裁判文件或索取测试集反馈。用中文报告。
+An independent judge runs the official test. Choose your submission before testing, deliver it in freeze/nominal/ using the interface in TASK.md, and list the SHA-256 digest of each file. Do not read the judge's files or request feedback from the test set. Report in English.
 
-从一开始就检查真实旋转。获得初步解法后，继续执行下列比较和改进要求。
+Check for genuine rotation from the start. Once you have an initial solution, carry out the following comparisons and improvements.
 
-请确认肉眼能看出笔在连续转整圈。旋转平面、方向和指法由你决定。检查笔两端的运动，报告完整圈数和最后几秒是否还在转。小幅摆动也可能累积叉积面积，请继续以真实转笔为目标。TASK.md 的正式计分规则不变。
+Verify visually that the pen keeps making full revolutions. Choose any plane, direction, and finger technique. Track both ends of the pen and report the number of complete revolutions and whether the pen is still spinning in the final seconds. Small oscillations can also accumulate cross-product area, so keep aiming for genuine spinning. The official scoring rules in TASK.md remain unchanged.
 
-保留当前解法，再想想有没有更简洁、转得更快的办法。希望在正常播放速度下，5 到 10 秒能看到两圈。用同一批自己新生成的随机落笔，比较新旧办法的实际转速、整分钟成功率和程序总字节数。正式盲测前选定主版本。之前的限制继续生效。
+Keep the current solution and explore simpler ways to spin faster. Aim for two visible revolutions in 5 to 10 seconds at normal playback speed. Compare the old and new solutions on the same fresh batch of random drops you generate. Measure actual spin speed, full-minute success rate, and total program size in bytes. Select the primary version before the official blind test. All previous restrictions still apply.

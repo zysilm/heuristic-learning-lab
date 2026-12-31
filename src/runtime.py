@@ -5,13 +5,32 @@ import sys
 import datetime, hashlib, json, os, re, secrets, shutil, signal, sqlite3, subprocess, threading, tomllib
 from pathlib import Path
 
+GOAL_LIMIT = 4000
+
 ROOT = Path(__file__).resolve().parents[1]
 PROJECTS = ROOT / "projects"
 DATA = ROOT / "data"
 ID = re.compile("[a-z][a-z0-9_-]{0,62}")
 guard = threading.RLock()
-active = None
-proc = None
+processes: dict[str, tuple[Path, subprocess.Popen]] = {}
+
+
+INTERFACES = {
+    "visualization": ("visualization/render.py",),
+    "playground": ("playground/index.html",),
+}
+
+
+def validate_interfaces(d, options):
+    for name, mode in options.items():
+        folder = d / name
+        if mode == "off":
+            if folder.exists():
+                raise ValueError(f"{name} was disabled but generated")
+        else:
+            for path in INTERFACES[name]:
+                if not (d / path).is_file() or not (d / path).read_bytes().strip():
+                    raise ValueError(f"Missing project entry: {path}")
 
 
 def read_project(d):
@@ -25,21 +44,32 @@ def read_project(d):
     c = tomllib.loads((d / "project.toml").read_text())
     if not (d / "workspace").is_dir() or c.get("id", d.name) != d.name:
         raise ValueError("项目目录不完整")
-    return dict(
+    project = dict(
         id=d.name,
         name=c.get("name", d.name),
         nameEn=c.get("name_en"),
+        language=c.get("language", "zh"),
         goal=(d / "GOAL.md").read_text(),
         template=c.get("template", "custom"),
         artifact=c.get("artifact", "compact"),
         renderer=renderer(d.name) is not None,
-        hasHand=d.name == "hand" or c.get("template") == "hand",
+        playground=(d / "playground/index.html").is_file()
+        and not any(
+            (d / "playground" / path).is_symlink()
+            for path in (".", "index.html", "server.py")
+        ),
+        copyable=c.get("copyable") is True,
+        requiredFiles=required_files(c),
     )
+    project["goalLengths"] = goal_lengths(
+        d, [], initial_goal(project), project["language"] == "en"
+    )
+    return project
 
 
 def projects():
     out = []
-    for d in sorted(PROJECTS.iterdir()):
+    for d in sorted(PROJECTS.glob("*")):
         try:
             out.append(read_project(d))
         except (ValueError, OSError, TypeError):
@@ -86,7 +116,7 @@ def validate_model(model, effort):
         raise ValueError("该模型或推理强度不可用，请重新选择。")
 
 
-def invoke(task, work, log, thread=None, model="", effort=""):
+def invoke(task, work, log, thread=None, model="", effort="", english=False):
     env = os.environ.copy()
     for k in ("CODEX_THREAD_ID", "PYTHONPATH"):
         env.pop(k, None)
@@ -109,6 +139,7 @@ def invoke(task, work, log, thread=None, model="", effort=""):
                 "--json",
             ]
         else:
+            env["HL_LANGUAGE"] = "en" if english else "zh"
             cmd = [sys.executable, "-IB", str(ROOT / "src/goal_runner.py")]
             if model:
                 cmd.extend(["--model", model, effort])
@@ -138,11 +169,48 @@ def wait_for_project_build(p, limit):
         return "timeout"
 
 
-def check_hand_assets(workspace):
-    if not all(
-        (workspace / "plant" / f).is_file() for f in ("scene.mjb", "friction.npz")
+def required_files(config):
+    paths = config.get("required_files", [])
+    if not isinstance(paths, list) or any(
+        not isinstance(name, str)
+        or not Path(name).parts
+        or Path(name).is_absolute()
+        or ".." in Path(name).parts
+        for name in paths
     ):
-        raise ValueError("缺少灵巧手模型，请在仓库根目录执行 ./hl assets")
+        raise ValueError("Invalid required_files in project.toml")
+    return paths
+
+
+def check_assets(project, meta):
+    workspace = project / "workspace"
+    for name in meta["requiredFiles"]:
+        file = workspace / name
+        if file.resolve() != workspace.resolve() / name or not file.is_file():
+            raise ValueError(f"Missing workspace file {name}. Run ./hl setup {project.name}")
+
+
+def copy_environment(source, draft):
+    if not (source / "project.toml").is_file():
+        raise ValueError("未知模板")
+    meta = read_project(source)
+    if not meta["copyable"]:
+        raise ValueError("未知模板")
+    check_assets(source, meta)
+    copy_workspace(source / "workspace", draft / "workspace")
+    if meta["renderer"]:
+        copy_workspace(source / "visualization", draft / "visualization")
+    for name in ("prepare.py", ".gitignore"):
+        file = source / name
+        if file.is_symlink():
+            raise ValueError("Linked project file")
+        if file.is_file():
+            shutil.copyfile(file, draft / name)
+    with (draft / "project.toml").open("a") as out:
+        out.write(f'required_files = {json.dumps(meta["requiredFiles"], ensure_ascii=False)}\n')
+    (draft / "README.md").write_text(
+        f"Environment copied from `{source.name}`. See [GOAL.md](GOAL.md) for this project's objective.\n"
+    )
 
 
 def create(req):
@@ -152,9 +220,17 @@ def create(req):
         raise ValueError("请填写目标和合法项目 ID")
     name = req.get("name", "").strip() or goal.splitlines()[0][:40]
     t = req.get("template", "blank")
+    # Older clients sent the source id directly.
+    if not isinstance(t, str) or not ID.fullmatch(t.removeprefix("copy:")):
+        raise ValueError("未知模板")
     preference = req.get("artifact", "compact")
     if preference not in ("compact", "free"):
         raise ValueError("Invalid artifact preference")
+    options = {k: req.get(k, "required") for k in INTERFACES}
+    if any(v not in ("required", "off") for v in options.values()):
+        raise ValueError("Invalid interface preference")
+    if t != "codex" and any(k in req for k in INTERFACES):
+        raise ValueError("Interface choices require Codex generation")
     dest = PROJECTS / id
     if dest.exists() or dest.is_symlink():
         raise ValueError("项目已存在")
@@ -165,23 +241,23 @@ def create(req):
     (d / "project.toml").write_text(
         f'id = "{id}"\nname = {json.dumps(name, ensure_ascii=False)}\ntemplate = "{t}"\nartifact = "{preference}"\n'
     )
-    if t == "hand":
-        check_hand_assets(PROJECTS / "hand/workspace")
-        copy_workspace(PROJECTS / "hand/workspace", d / "workspace")
-        copy_workspace(PROJECTS / "hand/visualization", d / "visualization")
-        (d / ".gitignore").write_text(
-            "/workspace/plant/scene.mjb\n/workspace/plant/friction.npz\n"
-        )
+    if t == "codex":
+        with (d / "project.toml").open("a") as out:
+            for key, mode in options.items():
+                out.write(f'{key} = "{mode}"\n')
+    if t not in ("codex", "blank"):
+        copy_environment(PROJECTS / t.removeprefix("copy:"), d)
     elif t == "blank":
         (d / "workspace").mkdir()
         (d / "workspace/.gitkeep").touch()
-    elif t == "codex":
+    else:
         (d / "workspace").mkdir()
         skill = ROOT / ".agents/skills/create-project"
         task = (
             "Autonomous mode. Build in this draft only. Read GOAL.md as a creation brief and replace it with a researcher-facing goal. Read project.toml. No network or external files. Use the user's language. Artifact preference: "
             + preference
             + ". Keep project.toml unchanged.\n"
+            + f"visualization={options['visualization']}, playground={options['playground']}.\n"
             + "\n".join(
                 (skill / f).read_text()
                 for f in ("SKILL.md", "references/design.md", "references/delivery.md")
@@ -194,8 +270,6 @@ def create(req):
             for f in ("workspace/TASK.md", "README.md", "GOAL.md")
         ):
             raise ValueError("缺少任务书、目标或说明，请检查草稿")
-    else:
-        raise ValueError("未知模板")
     if any(
         p.is_symlink() or p.suffix in (".db", ".sqlite", ".sqlite3")
         for p in d.rglob("*")
@@ -210,6 +284,12 @@ def create(req):
         or cfg.get("artifact") != preference
     ):
         raise ValueError("Unexpected project metadata")
+    if t == "codex":
+        if any(cfg.get(k) != v for k, v in options.items()):
+            raise ValueError("Unexpected interface preferences")
+        validate_interfaces(d, options)
+    required_files(cfg)
+    PROJECTS.mkdir(exist_ok=True)
     d.rename(dest)
     return read_project(dest)
 
@@ -334,11 +414,15 @@ def summary(d):
     log = turn_dir(d, len(m["turns"]))
     if m["turns"][-1].get("mode") == "goal" and not m["turns"][-1].get("ended"):
         m["turns"][-1].update(goal_info(log))
+    goal = (d / "goal.md").read_text()
     return dict(
         **m,
         id=d.name,
         project=d.parent.name,
-        goal=(d / "goal.md").read_text(),
+        goal=goal,
+        goalLengths=goal_lengths(
+            d, m["turns"], resume_goal(goal, m), m.get("language") == "en"
+        ) if m.get("thread") and not m.get("archived") else None,
         events=[],
         activity=recent(log),
         status=m["turns"][-1]["status"],
@@ -412,35 +496,31 @@ def finish(d, state):
 def watch(p, d):
     from .media import schedule
 
-    global active
     stop_sampling = threading.Event()
     schedule(d, turn_dir(d, len(metadata(d)["turns"])), stop_sampling)
     code = p.wait()
     with guard:
-        paused = metadata(d)["turns"][-1]["status"] == "pausing"
-        finish(d, "paused" if paused else ("completed" if code == 0 else "failed"))
-        stop_sampling.set()
-        active = None
+        if processes.get(d.name) != (d, p):
+            stop_sampling.set()
+            return
+        try:
+            paused = metadata(d)["turns"][-1]["status"] == "pausing"
+            finish(d, "paused" if paused else ("completed" if code == 0 else "failed"))
+        finally:
+            del processes[d.name]
+            stop_sampling.set()
         index()
 
 
-def available():
-    if active or any(
-        (turns := metadata(p.parent)["turns"])
-        and turns[-1]["status"] in ("running", "pausing")
-        for p in (DATA / "sessions").glob("*/*/session.json")
-    ):
-        raise ValueError("已有研究在运行，请先暂停")
-
-
-def numbered_prompt(d, turns, task):
+def numbered_prompt(d, turns, task, english=False):
     """Label the current turn. Only older, unnumbered turns need matching hints."""
     number = len(turns) + 1
-    header = f"【HL Lab 第 {number} 轮】"
+    pattern = "[HL Lab Round {}]" if english else "【HL Lab 第 {} 轮】"
+    header = pattern.format(number)
     if turns:
         previous = turn_dir(d, number - 1) / "goal.md"
         if previous.is_file() and previous.read_text().startswith(
-            f"【HL Lab 第 {number - 1} 轮】"
+            pattern.format(number - 1)
         ):
             return header + "\n\n" + task
     hints = []
@@ -450,17 +530,83 @@ def numbered_prompt(d, turns, task):
             item["message"] for item in reversed(recent(log)) if item.get("message")
         )
         anchor = " ".join(next(messages, "").split())[:72]
+        if english:
+            label = {"completed": "completed", "paused": "paused"}.get(
+                turn["status"], "interrupted"
+            )
+            hints.append(f"Round {n} ({label})" + (f' "{anchor}…"' if anchor else ""))
+            continue
         label = "已结束" if turn["status"] == "completed" else "未正常结束"
         if turn["status"] == "paused":
             label = "已暂停"
         hints.append(f"第 {n} 轮（{label}）" + (f"「{anchor}…」" if anchor else ""))
     if hints:
-        header += "\n旧轮次对照（末条回复开头，仅供定位）\n" + "\n".join(hints)
+        title = (
+            "Earlier rounds (opening words of the last reply for reference)"
+            if english
+            else "旧轮次对照（末条回复开头，仅供定位）"
+        )
+        header += "\n" + title + "\n" + "\n".join(hints)
     return header + "\n\n" + task
 
 
+def initial_goal(meta):
+    return (
+        meta["goal"]
+        + "\nSubmit the chosen result in freeze/nominal/. Follow explicit project constraints. "
+        + (
+            "Prefer one small self-contained file, including all task-specific parameters, after meeting the task objective."
+            if meta["artifact"] == "compact"
+            else "Use the file format and number of files best suited to this task."
+        )
+        + (
+            "\nUse only research materials in this directory. Do not access parent directories, "
+            "the network, or existing solutions. Start now, choose your own methods and stages, "
+            "and follow the task specification."
+            if meta["language"] == "en"
+            else "\n仅使用当前目录中的研究材料，不访问上级目录、网络或已有答案。立即执行研究，方法与阶段自行决定。遵守任务书。"
+        )
+    )
+
+
+def resume_goal(goal, m):
+    return (
+        "Resume research in this session. Check saved progress and any interrupted work "
+        "in the current directory before continuing. Follow the original task and constraints.\n"
+        if m.get("language") == "en"
+        else "继续本会话的研究。先核对当前目录中已保存的进度和可能中断的工作，再继续实验。遵守原任务和限制。\n"
+    ) + goal
+
+
+def round_prompt(d, turns, task, note, english):
+    if note:
+        task += (
+            "\nAdditional instructions for this round: "
+            if english
+            else "\n本轮补充说明："
+        ) + note
+    return numbered_prompt(d, turns, task, english) + (
+        "\n\nFollow the research goal and constraints above. Verify the result against the project "
+        "requirements. Mark the Goal complete only when supported by evidence. After an interim "
+        "report or batch of experiments, continue independently if the goal remains unmet and "
+        "promising approaches remain. If you cannot proceed, explain the specific obstacle and "
+        "mark the Goal blocked."
+        if english
+        else "\n\n以上是本会话的研究目标与限制。按项目要求验证结果，只有证据支持目标已达成时才将 Goal 标记为完成。"
+        "阶段性报告或一批实验结束后，若目标尚未达到且仍有可行的研究方向，请自行继续。"
+        "如确实无法继续，请说明具体阻碍并将 Goal 标记为受阻。"
+    )
+
+
+def goal_lengths(d, turns, task, english):
+    return dict(
+        limit=GOAL_LIMIT,
+        base=len(round_prompt(d, turns, task, "", english)),
+        withNote=len(round_prompt(d, turns, task, "x", english)) - 1,
+    )
+
+
 def launch(d, m, task, note, model, effort):
-    global proc, active
     log = turn_dir(d, len(m["turns"]) + 1)
     log.mkdir(parents=True)
     if (PROJECTS / d.parent.name / "visualization/render.py").is_file():
@@ -473,26 +619,23 @@ def launch(d, m, task, note, model, effort):
         m["turns"][-1].update(requestedModel=model, requestedEffort=effort)
     save(d, m)
     if not (d / "goal.md").exists():
-        (d / "goal.md").write_text(
-            task.removesuffix("\n本轮补充说明：" + note) if note else task
-        )
-    task = numbered_prompt(d, m["turns"][:-1], task) + (
-        "\n\n以上是本会话的研究目标与限制。按项目要求验证结果，只有证据支持目标已达成时才将 Goal 标记为完成。"
-        "阶段性报告或一批实验结束后，若目标尚未达到且仍有可行的研究方向，请自行继续。"
-        "如确实无法继续，请说明具体阻碍并将 Goal 标记为受阻。"
-    )
+        (d / "goal.md").write_text(task)
+    english = m.get("language") == "en"
+    task = round_prompt(d, m["turns"][:-1], task, note, english)
     try:
         opts = dict(model=model, effort=effort) if model else {}
         if m["thread"]:
             opts["thread"] = m["thread"]
+        if english:
+            opts["english"] = True
         proc = invoke(task, d / "work", log, **opts)
     except OSError:
         finish(d, "failed")
         raise
-    active = d
+    processes[d.name] = (d, proc)
     m["turns"][-1]["pid"] = proc.pid
     save(d, m)
-    threading.Thread(target=watch, args=(proc, d), daemon=True).start()
+    threading.Thread(target=watch, args=(proc, d), daemon=False).start()
     return dict(id=d.name)
 
 
@@ -501,11 +644,9 @@ def start(id, name="", note="", model="", effort=""):
     if not ID.fullmatch(id):
         raise ValueError("项目 ID 无效")
     with guard:
-        available()
         src = PROJECTS / id
         meta = read_project(src)
-        if meta["hasHand"]:
-            check_hand_assets(src / "workspace")
+        check_assets(src, meta)
         key = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3)
         dest = DATA / "sessions" / id / key
         snap = dest / "initial"
@@ -520,18 +661,14 @@ def start(id, name="", note="", model="", effort=""):
             if p.is_file()
         }
         (dest / "snapshot.json").write_text(json.dumps(hashes))
-        goal = (
-            meta["goal"]
-            + "\nSubmit the chosen result in freeze/nominal/. Follow explicit project constraints. "
-            + (
-                "Prefer one small self-contained file, including all task-specific parameters, after meeting the task objective."
-                if meta["artifact"] == "compact"
-                else "Use the file format and number of files best suited to this task."
-            )
-            + "\n仅使用当前目录中的研究材料，不访问上级目录、网络或已有答案。立即执行研究，方法与阶段自行决定。遵守任务书。"
-        )
+        goal = initial_goal(meta)
         m = dict(
-            name=name.strip()[:100] or "研究 " + key[4:8] + " · " + key[9:15],
+            language=meta["language"],
+            name=name.strip()[:100]
+            or ("Research " if meta["language"] == "en" else "研究 ")
+            + key[4:8]
+            + " · "
+            + key[9:15],
             archived=False,
             thread=None,
             turns=[],
@@ -539,7 +676,7 @@ def start(id, name="", note="", model="", effort=""):
         return launch(
             dest,
             m,
-            goal + ("\n本轮补充说明：" + note if note else ""),
+            goal,
             note,
             model,
             effort,
@@ -549,19 +686,17 @@ def start(id, name="", note="", model="", effort=""):
 def resume(sid, note="", model="", effort=""):
     validate_model(model, effort)
     with guard:
-        available()
         d = folder(sid)
         m = metadata(d)
+        if sid in processes or m["turns"][-1]["status"] in ("running", "pausing"):
+            raise ValueError("该会话正在运行或暂停中")
         if m["archived"] or not m["thread"] or not (d / "work").is_dir():
             raise ValueError("需要未归档的会话、原工作目录和有效的 Codex 记录")
-        task = (
-            "继续本会话的研究。先核对当前目录中已保存的进度和可能中断的工作，再继续实验。遵守原任务和限制。\n"
-            + (d / "goal.md").read_text()
-        )
+        task = resume_goal((d / "goal.md").read_text(), m)
         return launch(
             d,
             m,
-            task + ("\n本轮补充说明：" + note if note else ""),
+            task,
             note,
             model,
             effort,
@@ -586,19 +721,25 @@ def edit(sid, name=None, archived=None):
 
 
 def stop(sid=None):
+    """Pause one session, or all managed sessions during server shutdown."""
     with guard:
-        if (
-            active is None
-            or (sid is not None and sid != active.name)
-            or proc.poll() is not None
-        ):
-            if sid is not None:
-                raise ValueError("该会话未运行")
-            return
-        m = metadata(active)
-        m["turns"][-1]["status"] = "pausing"
-        save(active, m)
-        os.killpg(proc.pid, signal.SIGINT)
+        if sid is not None and sid not in processes:
+            raise ValueError("该会话未运行")
+        targets = processes.values() if sid is None else [processes[sid]]
+        for d, proc in targets:
+            if proc.poll() is not None:
+                if sid is not None:
+                    raise ValueError("该会话未运行")
+                continue
+            m = metadata(d)
+            if m["turns"][-1]["status"] == "pausing":
+                continue
+            try:
+                os.killpg(proc.pid, signal.SIGINT)
+            except ProcessLookupError:
+                continue
+            m["turns"][-1]["status"] = "pausing"
+            save(d, m)
 
 
 def recover():

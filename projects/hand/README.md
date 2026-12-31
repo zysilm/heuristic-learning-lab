@@ -1,15 +1,39 @@
-# Dex5-S 自由转笔
+# Dex5-S Pen Spinning
 
-GOAL.md 合并作者的首轮目标与公开补充说明，新会话从首次启动即可看到两段要求。workspace 包含 Mac CPU 接口和任务规则。运行 ./hl assets 后在本地生成 16 mm 模型。原始 GPU 材料和研究文档放在 references、docs，参考策略用 ./hl assets --docs 按需获取，启动时不复制到实验工作区。prompts 中保留两轮消息，可核对原文。作者原流程在获得初步解法后才发送第二段。
+Catch a randomly dropped pen and sustain genuine rotation for one minute with a compact controller. [GOAL.md](GOAL.md) combines the initial request and follow-up. [TASK.md](workspace/TASK.md) defines the local CPU interface, constraints, timing and single-file submission format.
 
-在仓库根目录执行以下命令使用已迁移的评测工具。开发模式仅运行可信代码。历史回放通过首页进入，端口 8766。
+## Setup
 
-    ./hl hand list
-    ./hl hand run projects/hand/examples/rest.py --trials 6 --duration 2
+Run `./hl setup hand` from the repository root on macOS, then `./hl`. Use Python 3.12 with the [pinned packages](workspace/requirements.txt), curl and FFmpeg with libx264. Rendering also needs an OpenGL context. The blind judge uses the macOS sandbox.
 
-待策略定稿后，用独立的 Mac 评测器执行。仅支持包含全部数据的单一 Python 文件，入口 plan 或 play。每个 SHA-256 提交只允许完成一次评测，默认 1024 次。结果保存在 data/hand/private/ 下。正式成绩和开发记录分开。新会话只收集事件，评测和回放不会自动执行任意生成的代码。
+[prepare.py](prepare.py) verifies the pinned [16 mm scene archive](https://github.com/Trinkle23897/beating-neural-nets/tree/0a8b3111993b4d71584fcee4a73641dab42c0d54/unitree) by SHA-256, caches it under `data/cache/` and extracts the model and friction parameters into `workspace/plant/`. Preserve the [Unitree pen spin](workspace/licenses/pen-spin.txt) and [robot](workspace/licenses/robot.txt) licenses.
+
+## Experiment and replay
+
+Start a new session from the project page. HL Lab copies only `workspace/` to the research directory. The goal is supplied separately. The [research archive](../../research/hand/) contains the paper, original GPU workflow, reference downloads and historical experiment tools. Keep these out of research sessions. For strict isolation, mount only the research inputs in a separate account or environment.
+
+The local observer samples numeric poses. [render.py](visualization/render.py) reads those samples and compatible numeric traces, then publishes overhead MP4s without loading submitted code. The colored tips help distinguish full turns from oscillation. The replay shows development samples. Use independent evaluation to measure the submitted controller's success rate.
+
+Copying this environment includes the simulator, installer and replay code. The independent judge, examples, playground and research archive stay with the original project.
+
+Run `.venv/bin/python -B -m unittest discover -s projects/hand/tests` after setup to check the simulator, trajectory handling and judge with neutral fixtures.
+
+## Independent evaluation
+
+Once the policy is final, use the independent Mac judge. It accepts a single self-contained Python file with a plan or play entry point. Each distinct SHA-256 submission can complete evaluation once, with 1,024 trials by default. Official results stay in data/hand/private/ separately from development records. Evaluation and replay do not automatically execute arbitrary generated code.
 
     id=$(./hl judge freeze /absolute/path/to/policy.py)
     ./hl judge evaluate "$id" --workers 2
 
-本地后端及随机种子与原实验不同。两秒接笔的开发测试无法代表一分钟转笔通过率。
+The local backend and seeds differ from the original experiment. A two-second catching test cannot establish a full-minute spinning success rate.
+
+## Interactive drop playground
+
+Open **Playground** inside a session with a WebGL-enabled browser on a Mac. Choose the round and confirm you trust the project. HL Lab prepares an isolated copy of the session’s original simulator and the selected submission.
+
+1. Choose **Example · relaxed hand** to check the simulation or use the selected trusted submission (a self-contained `policy.py` of up to 1 MiB). Without a submission, you can still try the example.
+2. Set the center coordinates in millimeters, azimuth and elevation in degrees, and the camera noise seed. The sliders stay inside the task limits. **Randomize** changes both pose and seed.
+3. Click **Run drop**. Only this action runs the selected policy, using the Mac judge's sandboxed single-file loader and its original CPU scoring routine. A trial simulates 60 seconds. Playback stops at ground contact if the pen falls.
+4. Drag to orbit, scroll to zoom, or use the preset views. Scrub or change playback speed to inspect the two colored ends. Keep the same seed and pose when changing controllers to compare them on the same drop.
+
+The preview samples the simulation at 50 Hz. The judge computes metrics at 200 Hz. This experiment runs in memory and never modifies a session or consumes an independent test submission.

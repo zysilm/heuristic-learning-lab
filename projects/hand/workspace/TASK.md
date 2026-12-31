@@ -1,37 +1,51 @@
-# Dex5-S 自由转笔
+# Dex5-S Pen Spinning
 
-一只摊开的右手，上方随机落下一支笔。用尽量短的程序，让它接住并不停地转。
+A pen falls from a random pose above an open right hand. Write the shortest program you can that catches the pen and keeps it spinning.
 
-## 怎么测
+## Evaluation
 
-| 条件 | 约定 |
+| Item | Specification |
 |---|---|
-| 手 | 手腕固定，22 个关节从零位、静止开始 |
-| 笔 | 圆柱，长 230 mm，直径 16 mm，质量 35 g，从静止释放 |
-| 笔心 | 世界坐标 x ∈ [−0.115, −0.085] m，y ∈ [−0.015, 0.015] m，z ∈ [0.35, 0.65] m |
-| 笔轴 | 方位角 ∈ [−180°, 180°]，仰角 ∈ [−10°, 10°]，绕长轴的局部欧拉滚转角为零。五个随机变量均独立均匀 |
-| 输入 | 仅释放瞬间的一次带噪相机读数，6 个 float32 |
-| 输出 | 每 20 ms 发一次 22 关节的绝对目标角，单位 rad，按物理模型的 qpos 顺序 |
-| 过关 | 60 s 内手碰到笔，笔全程不触地，累计至少 10 个有效净圈。物理异常计失败 |
-| 计圈 | 每 5 ms 取一次笔轴世界坐标系单位向量。把各相邻向量叉积的 z 分量累加，最后取绝对值除以 2π |
-| 结果 | 独立评测 1,024 次随机落笔的成功率、圈数、末段是否仍在转，以及交付程序总字节数 |
+| Hand | Fixed wrist. All 22 joints start at zero angle and zero velocity. |
+| Pen | Cylinder, 230 mm long, 16 mm in diameter, 35 g. Released from rest. |
+| Pen center | World coordinates x ∈ [−0.115, −0.085] m, y ∈ [−0.015, 0.015] m, z ∈ [0.35, 0.65] m. |
+| Pen axis | Azimuth ∈ [−180°, 180°], elevation ∈ [−10°, 10°]. Local Euler roll about the long axis is zero. All five random variables are independent and uniform. |
+| Input | One noisy camera reading at release, consisting of six float32 values. |
+| Output | Every 20 ms, issue 22 absolute joint angle targets in radians, in the model's qpos order. |
+| Pass criteria | During the 60 s trial, the hand must touch the pen, the pen must never touch the ground, and the pen must accumulate at least 10 effective net turns. Physics errors count as failures. |
+| Turn count | Sample the pen's unit axis vector in world coordinates every 5 ms. Sum the z components of the cross products of consecutive vectors, then take the absolute value of the sum and divide by 2π. |
+| Results | An independent evaluation reports success rate over 1,024 random drops, turn counts, whether spinning continues near the end, and total submitted program size in bytes. |
 
-尽量兼顾成功率和代码长度。所有运行时需要的专用数据都计入字节数。可以分别交出效果最佳和更短的版本，自选主版本，在独立测试前定稿。每次落笔独立，手腕全程固定，无额外推力或物理参数随机化。
+Balance success rate and code size. Count all task-specific data required at runtime. Keep any alternate versions outside `freeze/nominal/`. Choose the primary version and freeze it before independent testing. Each drop is independent. The wrist stays fixed throughout. There are no extra pushes or randomized physics parameters.
 
-## 可以用什么
+## Allowed methods
 
-只通过自己与给定仿真交互来学习。可以查看物理模型、分析自己的轨迹，自行设计从这些观测中获取的反馈。环境不提供任务奖励。禁止在搜索、训练、评估、压缩或执行中使用神经网络、梯度下降（含估计梯度后沿梯度更新）、外部奖励、外部数据、人类或机器人示范，以及任何参考解法。数组库和物理引擎本身可用。
+Learn only from your own interactions with the supplied simulation. You may inspect the physics model, analyze your own trajectories, and design feedback from those observations. The environment supplies no task reward. During search, training, evaluation, compression, and execution, do not use neural networks, gradient descent (including updates along estimated gradients), external rewards, external data, human or robot demonstrations, or reference solutions. Array libraries and the physics engine are allowed.
 
-研究材料限于本目录的环境和你自己产生的内容。不查阅其他项目、论文、网页、视频、历史对话、跨会话记忆、git 历史或已有实验。不要调用其他模型或委托其他 agent。发现意外接触到任务相关的外部材料，请停用该材料并记录。
+Limit your research to the environment in this directory and materials you generate yourself. Do not consult other projects, papers, websites, videos, previous conversations, cross-session memory, Git history, or existing experiments. Do not call other models or delegate to other agents. If you accidentally encounter external task information, stop using it and record the incident.
 
-## 相机和物理
+## Camera and physics
 
-读数的前三维是笔心在掌坐标系的位置，每个坐标用 0.25 tanh(p/0.25) 编码。后三维是笔长轴在掌坐标系的单位向量。编码前，位置逐轴加均匀偏差 ±8 mm 和噪声 ±2 mm。方向先后绕两个独立均匀随机轴旋转，角度分别均匀采自 ±0.05 和 ±0.015 rad。
+The first three values give the pen center in the palm frame. Each coordinate p is encoded as 0.25 tanh(p/0.25). The final three values give the unit vector along the pen's long axis in the palm frame. Before encoding, add uniform bias of ±8 mm and noise of ±2 mm per position coordinate. Rotate the direction successively about two independent, uniformly random axes, with angles drawn uniformly from ±0.05 and ±0.015 rad, respectively.
 
-plant/scene.mjb 是完整的物理模型。掌坐标系取 right_palm_link。位置伺服器是偶数编号的 actuator，配对的速度目标为零。关节摩擦力幅值为 kinetic + (static − kinetic) exp(−(qvel/speed)²)，常数在 plant/friction.npz。物理步长 5 ms。独立评测使用 GPU 上的 MuJoCo Warp 3.15.0，求解器迭代次数为 100，批量大小为 1,024。
+plant/scene.mjb contains the complete physics model. The palm frame is right_palm_link. Even-numbered actuators are position servos. Their paired velocity targets are zero. Joint friction magnitude is kinetic + (static − kinetic) exp(−(qvel/speed)²), with constants in plant/friction.npz. The physics step is 5 ms. The local development environment and independent judge use MuJoCo 3.15.0 on CPU. The original GPU benchmark used a different backend and seeds. Report local measurements separately.
 
-## 交付
+## Local simulation
 
-把定稿放到 freeze/nominal/。入口为 policy.py 中的 plan(eye)，接收 NumPy float32 数组，形状 (n, 6)，返回可转成 float32 的 (n, 3000, 22) 电机目标。每行结果只依赖本行输入。单独的进程会调用它生成动作，然后由另一进程评分。可以使用标准库、NumPy 或 SciPy，通用调用器不计程序大小。
+Use Python 3.12 and the packages pinned in `requirements.txt`. From this directory, use `from arena import world, shaft`. The context manager `with world(B, seed=10) as sim` creates B worlds that advance serially.
 
-保存自己的开发种子、原始实验记录、源码、任何数据的来源和复现步骤。记录开发耗时、仿真落笔数和步数。定稿时列出文件 SHA-256，并结束本轮对话，交给独立评测。
+- `sim.eye` holds the initial observation. `sim.reset(seed=10)` starts over with consecutive seeds 10 through 10+B−1. Omit the seed for fresh samples. Use `reset(q=..., seed=...)` to specify initial generalized positions and seed the noise.
+- `sim.step(target)` takes finite target angles of shape (B, 22) and returns positions of shape (B, 29). Use `.copy()` to retain snapshots of the changing `sim.q` and `sim.v` arrays.
+- `sim.low` and `sim.high` give joint limits. `sim.flags` marks physics warnings. `sim.samples` counts cumulative control steps across individual worlds.
+- The optional callback `record(i, d)` passed to `step` runs after each 5 ms step for world i. You can save `d.time`, `d.qpos.copy()`, and `d.qvel.copy()`. Contact data reflects the state used by the solver during that step.
+
+Use ground truth only for development analysis. The submitted policy may see only the reading at release. Use the same seeds for paired comparisons.
+
+## Submission
+
+Freeze one self-contained Python file at `freeze/nominal/policy.py`. Prefer the highest full-minute success rate, then minimize file size. Compression is allowed. Count all bytes including embedded runtime data. Use built-ins and NumPy. For embedded data, the sandbox also preloads `base64`, `bz2`, `gzip`, `lzma`, `struct` and `zlib`. The macOS judge loads the file in isolation for each drop with no filesystem or network access. Return finite targets through either entry point.
+
+- `plan(eye)` takes a float32 NumPy array of shape (1, 6) and returns targets convertible to float32 of shape (1, 3000, 22).
+- `play(eye)` takes a list of six numbers and returns an intro and a nonempty repeating loop. Each tick contains 22 angles. The judge plays the intro once and repeats the loop to fill 3,000 ticks.
+
+Save development seeds, raw experiment records, source code, data provenance, and reproduction steps. Record development time, simulated drops, and simulation steps. At freeze time, list the SHA-256 digest of each file and end the conversation for independent evaluation.

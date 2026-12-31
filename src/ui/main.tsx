@@ -1,8 +1,11 @@
+import goalLengths from "./goalLengths.json";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { diffLines } from "diff";
 import {
-  FlaskConical,
+  Maximize,
+  Minimize,
+  Gamepad2,
   Layers,
   FolderOpen,
   PanelLeft,
@@ -18,7 +21,6 @@ import {
   Pencil,
   History,
   Search,
-  Hand,
   Terminal,
   Atom,
   X,
@@ -37,14 +39,15 @@ type Row = Record<string, any>;
 let zh = localStorage.getItem("hl.language") === "zh";
 const tr = (en: string, cn: string) => (zh ? cn : en);
 const rounds = (n: number) => n + tr(n === 1 ? " round" : " rounds", " 轮");
-const pages = () => [
+const pages = (playground = false) => [
   tr("Overview", "会话概览"),
   tr("Activity", "研究活动"),
   tr("Files & code", "文件与代码"),
   tr("Report", "研究报告"),
+  ...(playground ? [tr("Playground", "交互试验台")] : []),
 ];
-const icons = [Layers, Activity, FolderOpen, NotebookText];
-const sessionList = pages().length;
+const icons = [Layers, Activity, FolderOpen, NotebookText, Gamepad2];
+const sessionList = -1;
 const sessionIcons: Record<string, typeof History> = {
   running: Activity,
   pausing: CirclePause,
@@ -72,16 +75,25 @@ const status = (): Row => ({
   timeout: tr("Timed out", "超时"),
 });
 async function api(url: string, body?: Row) {
+  const payload = body && JSON.stringify(body);
+  if (payload && new TextEncoder().encode(payload).length > 32768)
+    throw new Error(
+      tr(
+        "The request exceeds 32 KiB. Shorten the form text.",
+        "提交内容超过 32 KiB，请精简表单文字。",
+      ),
+    );
   const res = await fetch(
     "/api/" + url,
     body
       ? {
           method: "POST",
+          keepalive: url === "playground/close",
           headers: {
             "Content-Type": "application/json",
             "X-HL-Action": "project",
           },
-          body: JSON.stringify(body),
+          body: payload,
         }
       : {},
   );
@@ -98,8 +110,6 @@ async function api(url: string, body?: Row) {
         "Only regular files and directories are allowed.",
       "该模型或推理强度不可用，请重新选择。":
         "Choose an available model and reasoning effort.",
-      "缺少灵巧手模型，请在仓库根目录执行 ./hl assets":
-        "Missing hand model. Run ./hl assets from the repository root.",
       "请填写目标和合法项目 ID": "Enter a goal and valid project ID.",
       项目已存在: "Project already exists.",
       "Codex 创建未完成，请检查 data/builds":
@@ -110,7 +120,7 @@ async function api(url: string, body?: Row) {
       项目不能包含链接或数据库: "Projects cannot include links or databases.",
       会话标识无效: "Invalid session ID.",
       找不到会话: "Session not found.",
-      "已有研究在运行，请先暂停": "Pause the active session first.",
+      该会话正在运行或暂停中: "This session is already running or pausing.",
       "项目 ID 无效": "Invalid project ID.",
       "需要未归档的会话、原工作目录和有效的 Codex 记录":
         "Resuming requires an unarchived session, original workspace and valid Codex thread.",
@@ -206,6 +216,167 @@ function ModelPicker({ catalog, previous }: { catalog: Row; previous?: Row }) {
     </div>
   );
 }
+function Playground({ s }: { s: Row }) {
+  const versions = useLoad("playground/" + s.id);
+  const [chosen, select] = useState("");
+  const [trusted, trust] = useState(false);
+  const [generation, reload] = useState(0);
+  const [error, fail] = useState("");
+  const [token, show] = useState("");
+  const [full, expand] = useState(false);
+  const panel = React.useRef<HTMLElement>(null);
+  const turn = chosen || (Array.isArray(versions) ? versions[0] : "");
+  useEffect(() => {
+    if (!turn || !trusted) return;
+    let stale = false;
+    let key = "";
+    const release = () => {
+      if (key) void api("playground/close", { token: key }).catch(() => {});
+      key = "";
+    };
+    show("");
+    fail("");
+    api("playground", { id: s.id, turn, trust: "confirmed" })
+      .then((view) => {
+        key = view.token;
+        if (stale) release();
+        else show(key);
+      })
+      .catch((e) => {
+        if (!stale) fail(e.message);
+      });
+    const leave = (event: PageTransitionEvent) => {
+      if (!event.persisted) release();
+    };
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      stale = true;
+      release();
+    };
+  }, [s.id, turn, trusted, generation]);
+  useEffect(() => {
+    const sync = () => expand(document.fullscreenElement === panel.current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  const label = (n: string) =>
+    n === "preview"
+      ? tr("No submission yet", "暂无提交")
+      : n === "current"
+        ? tr(
+            "Current working copy · no round snapshot",
+            "工作区当前提交 · 无轮次快照",
+          )
+        : tr("Round " + n, "第 " + n + " 轮");
+  if (versions?.error) return <section role="alert">{versions.error}</section>;
+  if (!turn)
+    return <section>{tr("Loading submissions…", "正在读取提交…")}</section>;
+  return (
+    <section className="playground" ref={panel}>
+      <div className="row">
+        <label>
+          {tr("Submission", "提交版本")}
+          <select
+            value={turn}
+            onChange={(e) => {
+              show("");
+              select(e.target.value);
+            }}
+            disabled={versions.length === 1}
+          >
+            {versions.map((n: string) => (
+              <option key={n} value={n}>
+                {label(n)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="actions">
+          {trusted && (
+            <button onClick={() => reload((v) => v + 1)}>
+              <RefreshCw />
+              {tr("Reset", "重置")}
+            </button>
+          )}
+          {document.fullscreenEnabled && (
+            <button
+              onClick={() =>
+                full
+                  ? document.exitFullscreen()
+                  : panel.current?.requestFullscreen()
+              }
+            >
+              {full ? <Minimize /> : <Maximize />}
+              {full
+                ? tr("Exit fullscreen", "退出全屏")
+                : tr("Fullscreen", "全屏")}
+            </button>
+          )}
+        </div>
+      </div>
+      {!trusted ? (
+        <div className="playgroundIntro">
+          <Gamepad2 size={32} />
+          <h2>{tr("Try an interactive experiment", "交互试验")}</h2>
+          <p>
+            {tr(
+              "This opens project code on your Mac with a separate copy of the session’s initial workspace. Only open projects you trust.",
+              "将在 Mac 上运行项目代码，使用会话初始环境的独立副本。请仅打开你信任的项目。",
+            )}
+          </p>
+          {turn === "preview" && (
+            <p>
+              {tr(
+                "There is no saved submission. The project can only show a preview.",
+                "还没有保存的提交，目前只能预览项目环境。",
+              )}
+            </p>
+          )}
+          <button className="primary" onClick={() => trust(true)}>
+            {tr("Trust project and open", "信任项目并打开")}
+          </button>
+        </div>
+      ) : error ? (
+        <p role="alert">{error}</p>
+      ) : token ? (
+        <iframe
+          key={token}
+          title={tr("Playground", "交互试验台")}
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          src={"/playground/" + token + "/"}
+        />
+      ) : (
+        <p>{tr("Preparing the workspace…", "正在准备环境…")}</p>
+      )}
+    </section>
+  );
+}
+
+// Project goals omit the submission instructions. Saved session goals include them.
+function goalUsage(item: Row, resume: boolean, note: string) {
+  const lengths = goalLengths[item.language === "en" ? "en" : "zh"];
+  const overhead = resume
+    ? lengths.resume + String(item.turns.length + 1).length - 1
+    : item.artifact === "free"
+      ? lengths.free
+      : lengths.compact;
+  const base =
+    item.goalLengths?.base ?? Array.from(item.goal).length + overhead;
+  const withNote = item.goalLengths?.withNote ?? base + lengths.note;
+  const limit = item.goalLengths?.limit ?? goalLengths.limit;
+  const size = Array.from(note).length;
+  const used = note ? withNote + size : base;
+  return {
+    used,
+    limit,
+    remaining: limit - withNote - size,
+    base,
+    withNote,
+  };
+}
+
 function App() {
   const [chinese, language] = useState(zh);
   useEffect(() => {
@@ -215,6 +386,8 @@ function App() {
   const [snapshot, snap] = useState<{
     projects: Row[];
     sessions: Row[];
+    parallel?: boolean;
+    interfaceOptions?: boolean;
   }>({ projects: [], sessions: [] });
   const [connected, online] = useState(false),
     [project, select] = useState(""),
@@ -222,6 +395,10 @@ function App() {
     [page, nav] = useState(sessionList),
     [collapsed, fold] = useState(innerWidth < 850),
     [modal, dialog] = useState(""),
+    [brief, setBrief] = useState(""),
+    [artifact, setArtifact] = useState("compact"),
+    [note, setNote] = useState(""),
+    [template, setTemplate] = useState("codex"),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [path, file] = useState("");
@@ -249,7 +426,32 @@ function App() {
     p = projects.find((x) => x.id === project) || projects[0],
     items = sessions.filter((x) => x.project === p?.id),
     s = items.find((x) => x.id === session),
-    running = sessions.find((x) => ["running", "pausing"].includes(x.status));
+    activeSessions = sessions.filter((x) =>
+      ["running", "pausing"].includes(x.status),
+    ),
+    running = activeSessions[0],
+    currentActive = !!s && activeSessions.includes(s),
+    legacyBusy = !snapshot.parallel && activeSessions.length > 0;
+  const usage = research
+    ? goalUsage(modal === "resume" ? s! : p, modal === "resume", note)
+    : null;
+  const draft =
+    modal === "create" && template !== "codex"
+      ? goalUsage(
+          { goal: brief.trim() + "\n", artifact, language: "zh" },
+          false,
+          "",
+        )
+      : null;
+  const overLimit =
+    (!!usage && usage.used > usage.limit) ||
+    (!!draft && draft.used > draft.limit);
+  const legacyHint = legacyBusy
+    ? tr(
+        "Restart HL Lab after this session finishes to enable parallel sessions.",
+        "当前会话结束后重启 HL Lab 即可启用并行研究。",
+      )
+    : undefined;
   const go = (i: number) => {
     nav(i);
     window.scrollTo(0, 0);
@@ -267,10 +469,25 @@ function App() {
   }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (overLimit) return;
     wait(true);
     fail("");
     try {
       const form = Object.fromEntries(new FormData(e.currentTarget));
+      // A server already running a research job still reads the skill at creation time.
+      if (
+        modal === "create" &&
+        form.template === "codex" &&
+        !snapshot.interfaceOptions
+      ) {
+        form.goal =
+          form.goal +
+          "\n\nCreation preferences only (omit from GOAL.md): visualization=" +
+          form.visualization +
+          ", playground=" +
+          form.playground +
+          ".";
+      }
       const result = await api(
         modal,
         modal === "create"
@@ -321,9 +538,8 @@ function App() {
               title={x.name}
               onClick={() => switchTo(x.id)}
             >
-              {x.hasHand ? <Hand /> : <FlaskConical />}
               <span>{x.name}</span>
-              {running?.project === x.id && (
+              {activeSessions.some((a) => a.project === x.id) && (
                 <Activity
                   className="projectActivity"
                   aria-label={tr("Active session", "有会话运行中")}
@@ -331,7 +547,15 @@ function App() {
               )}
             </button>
           ))}
-          <button className="nav dim" onClick={() => dialog("create")}>
+          <button
+            className="nav dim"
+            onClick={() => {
+              setBrief("");
+              setArtifact("compact");
+              setTemplate("codex");
+              dialog("create");
+            }}
+          >
             <Plus />
             {tr("New project", "新建项目")}
           </button>
@@ -351,7 +575,9 @@ function App() {
           {connected
             ? tr("Connected locally", "本地服务已连接")
             : tr("Connecting…", "连接中…")}
-          <small>127.0.0.1 · 8765</small>
+          <small>
+            {location.hostname} · {location.port}
+          </small>
         </div>
       </aside>
       <div className="body">
@@ -387,24 +613,53 @@ function App() {
               )}
             </>
           )}
-          {running && (
-            <button
+          {activeSessions.length > 1 ? (
+            <select
               className="liveLink"
-              title={
-                tr("Open activity ·", "打开研究活动 ·") + " " + running.name
-              }
-              aria-label={status()[running.status] + " · " + running.name}
-              onClick={() => {
-                select(running.project);
-                choose(running.id);
+              aria-label={tr("Open session activity", "打开会话活动")}
+              value=""
+              onChange={(e) => {
+                const target = activeSessions.find(
+                  (a) => a.id === e.target.value,
+                );
+                if (!target) return;
+                select(target.project);
+                choose(target.id);
                 file("");
                 go(1);
               }}
             >
-              <Activity />
-              {status()[running.status]}
-              <span>{running.name}</span>
-            </button>
+              <option value="" disabled>
+                {activeSessions.length}{" "}
+                {tr("active sessions", "个进行中的会话")}
+              </option>
+              {activeSessions.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {projects.find((x) => x.id === a.project)?.name} · {a.name} ·{" "}
+                  {status()[a.status]} · {stamp(a.id)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            running && (
+              <button
+                className="liveLink"
+                title={
+                  tr("Open activity ·", "打开研究活动 ·") + " " + running.name
+                }
+                aria-label={status()[running.status] + " · " + running.name}
+                onClick={() => {
+                  select(running.project);
+                  choose(running.id);
+                  file("");
+                  go(1);
+                }}
+              >
+                <Activity />
+                {status()[running.status]}
+                <span>{running.name}</span>
+              </button>
+            )
           )}
         </header>
         <main>
@@ -421,22 +676,20 @@ function App() {
                       {tr("archived", "个归档")}
                     </div>
                   </div>
-                  <button
-                    className="primary"
-                    title={
-                      running
-                        ? tr(
-                            "Pause or finish the active session first",
-                            "暂停或结束当前研究后可新建会话",
-                          )
-                        : undefined
-                    }
-                    disabled={!!running || !connected}
-                    onClick={() => dialog("start")}
-                  >
-                    <Plus />
-                    {tr("New session", "新建会话")}
-                  </button>
+                  <div className="actions">
+                    <button
+                      className="primary"
+                      title={legacyHint}
+                      disabled={legacyBusy || !connected}
+                      onClick={() => {
+                        setNote("");
+                        dialog("start");
+                      }}
+                    >
+                      <Plus />
+                      {tr("New session", "新建会话")}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 s && (
@@ -468,7 +721,7 @@ function App() {
                               <Pencil />
                               {tr("Rename", "重命名")}
                             </button>
-                            {running?.id !== s.id && (
+                            {!currentActive && (
                               <button
                                 onClick={() =>
                                   dialog(s.archived ? "restore" : "archive")
@@ -481,7 +734,7 @@ function App() {
                               </button>
                             )}
                             {!s.archived &&
-                              (running?.id === s.id ? (
+                              (currentActive ? (
                                 <button
                                   className="primary"
                                   disabled={
@@ -496,9 +749,17 @@ function App() {
                                 <button
                                   className="primary"
                                   disabled={
-                                    !!running || !s.thread || !connected
+                                    legacyBusy || !s.thread || !connected
                                   }
-                                  onClick={() => dialog("resume")}
+                                  title={legacyHint}
+                                  onClick={() => {
+                                    setNote(
+                                      s.status === "failed"
+                                        ? (s.turns.at(-1)?.note ?? "")
+                                        : "",
+                                    );
+                                    dialog("resume");
+                                  }}
                                 >
                                   <Play />
                                   {tr("Resume", "继续研究")}
@@ -517,7 +778,7 @@ function App() {
                       </p>
                     ) : (
                       !s.thread &&
-                      !running && (
+                      !currentActive && (
                         <p role="alert">
                           {tr(
                             "Missing Codex thread ID. Check stderr.log for this round.",
@@ -527,7 +788,7 @@ function App() {
                       )
                     )}
                     <div className="tabs">
-                      {pages().map((label, i) => {
+                      {pages(p.playground).map((label, i) => {
                         const Icon = icons[i];
                         return (
                           <button
@@ -549,7 +810,7 @@ function App() {
                   key={p.id}
                   items={items}
                   project={p}
-                  running={running}
+                  legacyHint={legacyHint}
                   enter={(id: string) => {
                     choose(id);
                     file("");
@@ -564,6 +825,7 @@ function App() {
                   {page === 1 && <Turns s={s} open={open} />}
                   {page === 2 && <Files s={s} path={path} file={file} />}
                   {page === 3 && <Report s={s} open={open} />}
+                  {page === 4 && p.playground && <Playground s={s} />}
                 </div>
               )}
             </>
@@ -598,6 +860,7 @@ function App() {
               <button
                 type="button"
                 disabled={busy}
+                aria-label={tr("Close", "关闭")}
                 onClick={() => {
                   dialog("");
                   fail("");
@@ -614,16 +877,25 @@ function App() {
                 </label>
                 <label>
                   {tr("Starting environment", "初始环境")}
-                  <select name="template">
+                  <select
+                    name="template"
+                    value={template}
+                    onChange={(e) => setTemplate(e.target.value)}
+                  >
                     <option value="codex">
                       {tr(
                         "Generate with Codex · uses credits",
                         "Codex 根据目标生成 · 消耗额度",
                       )}
                     </option>
-                    <option value="hand">
-                      {tr("Copy Dex5-S environment", "复制 Dex5-S 物理环境")}
-                    </option>
+                    {projects
+                      .filter((x) => x.copyable)
+                      .map((x) => (
+                        <option key={x.id} value={"copy:" + x.id}>
+                          {tr("Copy environment · ", "复制环境 · ")}
+                          {x.name}
+                        </option>
+                      ))}
                     <option value="blank">
                       {tr("Empty workspace", "空白工作区")}
                     </option>
@@ -631,11 +903,44 @@ function App() {
                 </label>
                 <label>
                   {tr("Research goal", "研究目标")}
-                  <textarea name="goal" rows={5} required />
+                  <textarea
+                    name="goal"
+                    rows={5}
+                    required
+                    value={brief}
+                    onChange={(e) => setBrief(e.target.value)}
+                    aria-invalid={overLimit}
+                  />
+                  {draft && (
+                    <small role={overLimit ? "alert" : "status"}>
+                      {tr(
+                        "First session Goal including automatic instructions",
+                        "首次会话完整 Goal（含系统附加说明）",
+                      )}{" "}
+                      · {draft.used} / {draft.limit}
+                      {overLimit &&
+                        tr(
+                          ` · Remove ${draft.used - draft.limit} characters.`,
+                          ` · 请删减 ${draft.used - draft.limit} 个字符。`,
+                        )}
+                    </small>
+                  )}
+                  {template === "codex" && (
+                    <small>
+                      {tr(
+                        "Codex turns this brief into the project goal. The full Goal is limited to 4,000 characters when you launch a session.",
+                        "Codex 会把这份简报改写成项目目标。启动会话时，完整 Goal 最多 4,000 字符。",
+                      )}
+                    </small>
+                  )}
                 </label>
                 <label>
                   {tr("Submission preference", "成果偏好")}
-                  <select name="artifact">
+                  <select
+                    name="artifact"
+                    value={artifact}
+                    onChange={(e) => setArtifact(e.target.value)}
+                  >
                     <option value="compact">
                       {tr(
                         "Compact · prefer one self-contained file",
@@ -650,6 +955,35 @@ function App() {
                     </option>
                   </select>
                 </label>
+                {template === "codex" && (
+                  <>
+                    <div className="modelPicker">
+                      {[
+                        ["visualization", tr("Video replay", "实验回放")],
+                        [
+                          "playground",
+                          tr("Interactive playground", "交互试验台"),
+                        ],
+                      ].map(([field, label]) => (
+                        <label key={field}>
+                          {label}
+                          <select name={field} defaultValue="required">
+                            <option value="required">
+                              {tr("Enable", "开启")}
+                            </option>
+                            <option value="off">{tr("Disable", "关闭")}</option>
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                    <small>
+                      {tr(
+                        "Replay shows recorded runs. A playground lets you change inputs and try a saved submission.",
+                        "回放展示已有实验。交互试验台可调整输入，重新试跑已保存的程序。",
+                      )}
+                    </small>
+                  </>
+                )}
                 <small>
                   {tr(
                     "Research starts when you launch a session.",
@@ -662,7 +996,10 @@ function App() {
                 {modal === "start" ? (
                   <>
                     <label>
-                      {tr("Session name", "会话名称")}
+                      {tr(
+                        "Session name (up to 100 characters)",
+                        "会话名称（最多 100 字符）",
+                      )}
                       <input
                         name="name"
                         required
@@ -710,13 +1047,46 @@ function App() {
                   <textarea
                     rows={3}
                     name="note"
-                    placeholder={tr("Only for this session", "只对本会话生效")}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    aria-describedby="goal-length"
+                    aria-invalid={overLimit}
+                    placeholder={tr("Only for this round", "仅对本轮生效")}
                   />
                 </label>
+                {usage && (
+                  <small id="goal-length" role={overLimit ? "alert" : "status"}>
+                    {tr("Full Goal", "完整 Goal")} · {usage.used} /{" "}
+                    {usage.limit}{" "}
+                    {tr(
+                      "characters, including automatic instructions.",
+                      "字符，含系统附加说明。",
+                    )}{" "}
+                    {usage.base > usage.limit
+                      ? tr(
+                          "The goal alone exceeds the limit. Shorten the project goal before starting a new session.",
+                          "原目标已超限，请缩短项目目标后新建会话。",
+                        )
+                      : usage.remaining < 0
+                        ? usage.withNote > usage.limit
+                          ? tr("Leave this field empty.", "请留空补充说明。")
+                          : tr(
+                              `Remove ${-usage.remaining} characters from the instructions.`,
+                              `请删减 ${-usage.remaining} 个补充说明字符。`,
+                            )
+                        : tr(
+                            `${usage.remaining} characters left for this round’s instructions.`,
+                            `本轮补充说明还可输入 ${usage.remaining} 个字符。`,
+                          )}
+                  </small>
+                )}
               </>
             ) : modal === "rename" ? (
               <label>
-                {tr("Session name", "会话名称")}
+                {tr(
+                  "Session name (up to 100 characters)",
+                  "会话名称（最多 100 字符）",
+                )}
                 <input
                   name="name"
                   defaultValue={s!.name}
@@ -744,7 +1114,12 @@ function App() {
             )}
             {error && <p role="alert">{error}</p>}
             <button
-              disabled={busy || (research && !catalog?.models?.length)}
+              disabled={
+                busy ||
+                overLimit ||
+                (modal === "create" && !brief.trim()) ||
+                (research && !catalog?.models?.length)
+              }
               className="primary"
             >
               {busy
@@ -1025,7 +1400,7 @@ function SessionOverview({ s, go, open }: any) {
     </>
   );
 }
-function Sessions({ items, project, running, enter }: any) {
+function Sessions({ items, project, legacyHint, enter }: any) {
   const [query, search] = useState(""),
     [tab, filter] = useState("all");
   const group = (s: Row) =>
@@ -1100,14 +1475,7 @@ function Sessions({ items, project, running, enter }: any) {
           </button>
         ))}
       </div>
-      {running && running.project !== project.id && (
-        <p>
-          {tr(
-            "Another project is running. Pause or finish it before starting a new session.",
-            "其他项目正在研究中，暂停或结束后可新建会话。",
-          )}
-        </p>
-      )}
+      {legacyHint && <p>{legacyHint}</p>}
       <section className="shelf">
         {rows.length ? (
           rows.map((x: Row) => {

@@ -1,5 +1,10 @@
 id = "hand"
-name = "Dex5-S 灵巧手转笔"
+name = "Dex5-S Pen Spinning"
 template = "hand"
 name_en = "Dex5-S Pen Spinning"
 artifact = "compact"
+language = "en"
+copyable = true
+visualization = "required"
+playground = "required"
+required_files = ["plant/scene.mjb", "plant/friction.npz"]
