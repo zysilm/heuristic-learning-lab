@@ -1,0 +1,66 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      UV_PYTHON: '3.12'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Build dashboard
+        run: |
+          npm ci --no-fund --no-audit
+          npm run check
+          npm run build
+      - name: Build distributions
+        run: uv build
+      - name: Verify installed CLI, both projects and browser
+        run: uv run --no-project --with playwright --with imageio-ffmpeg python -B scripts/check_release.py --browser
+      - name: Exercise sessions, snapshots and simulators
+        run: |
+          uv sync --locked --no-install-project
+          uv run --no-sync python -B -m src.prepare
+          uv run --no-sync python -B -m unittest discover -s tests
+          uv run --no-sync python -B -m unittest discover -s projects/parking/tests
+          uv run --no-sync python -B -m unittest projects.hand.tests.test_environment projects.hand.tests.test_gallery projects.hand.playground.test_playground
+      - name: Check macOS sandbox
+        if: runner.os == 'macOS'
+        run: uv run --no-sync python -B -m unittest projects.hand.tests.test_judge
+      - name: Save tested distributions
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: hl-lab
+          path: dist/
+          if-no-files-found: error
