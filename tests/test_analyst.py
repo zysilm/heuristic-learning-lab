@@ -58,3 +58,35 @@ class AnalystTests(unittest.TestCase):
             analyst.read("test")["report"]["sections"][0]["evidence"],
             ["observations.csv"],
         )
+
+    def test_goal_terminal_states(self):
+        for state in (
+            "achieved",
+            "blocked",
+            "limited",
+            "paused",
+            "completed",
+            "running",
+            "pausing",
+        ):
+            with self.subTest(state=state), patch.object(analyst.threading, "Thread"):
+                runtime.save(
+                    self.work.parent, dict(turns=[dict(status=state)], updated="")
+                )
+                if state in ("running", "pausing"):
+                    with self.assertRaises(ValueError):
+                        analyst.start("test")
+                else:
+                    try:
+                        self.assertEqual(analyst.start("test"), {"status": "running"})
+                    finally:
+                        analyst._active.discard("test")
+
+    def test_report_and_comparison_precede_raw_logs(self):
+        for i in range(8):
+            (self.work / f"a{i}.jsonl").write_text("1\n" * 5000)
+        (self.work / "REPORT.md").write_text("results")
+        (self.work / "comparison.json").write_text("{}")
+        bundle = analyst._snapshot("test")
+        self.assertEqual(list(bundle)[:2], ["REPORT.md", "comparison.json"])
+        self.assertLessEqual(len(bundle), 18)

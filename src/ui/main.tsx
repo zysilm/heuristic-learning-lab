@@ -22,31 +22,39 @@ import {
   Terminal,
   Atom,
   X,
-  CheckCheck,
-  ChartNoAxesCombined,
   FileCode,
-  ScanLine,
   RefreshCw,
-  Settings2,
+  CircleCheck,
+  CirclePause,
   CircleAlert,
+  CircleStop,
   NotebookText,
 } from "lucide-react";
-import Replay from "./Replay";
+
 // @ts-ignore
 import "./styles.css";
 type Row = Record<string, any>;
-const pages = [
-  "会话概览",
-  "研究活动",
-  "文件与代码",
-  "研究报告",
-  "项目设置",
-  "研究会话",
-];
-const icons = [Layers, Activity, FolderOpen, NotebookText, Settings2, Layers];
+const pages = ["会话概览", "研究活动", "文件与代码", "研究报告"];
+const icons = [Layers, Activity, FolderOpen, NotebookText];
+const sessionList = pages.length;
+const sessionIcons: Record<string, typeof History> = {
+  running: Activity,
+  pausing: CirclePause,
+  paused: CirclePause,
+  achieved: CircleCheck,
+  ready: CircleCheck,
+  stopped: CircleStop,
+  blocked: CircleAlert,
+  limited: CircleAlert,
+  failed: CircleAlert,
+  interrupted: CircleAlert,
+};
 const status: Row = {
   ready: "已完成",
   completed: "本轮结束",
+  achieved: "Agent 判定达标",
+  blocked: "研究受阻",
+  limited: "额度受限",
   paused: "已暂停",
   pausing: "暂停中",
   interrupted: "已中断",
@@ -90,21 +98,80 @@ function useLoad(url: string) {
 }
 const stamp = (id: string) =>
   id.replace(/^(....)(..)(..)-(..)(..)(..)-.*$/, "$1.$2.$3  $4:$5:$6");
+function ModelPicker({ catalog, previous }: { catalog: Row; previous?: Row }) {
+  const [picked, pick] = useState("");
+  const rows: Row[] = catalog?.models || [];
+  const model =
+    rows.find((m) => m.id === picked) ||
+    rows.find((m) => m.id === previous?.model) ||
+    rows.find((m) => m.id === catalog?.model) ||
+    rows.find((m) => m.preferred) ||
+    rows[0];
+  if (!model)
+    return (
+      <p role={catalog ? "alert" : "status"}>
+        {catalog?.error ||
+          (catalog
+            ? "没有可选模型，请检查 Codex 登录状态。"
+            : "正在读取本机 Codex 模型…")}
+      </p>
+    );
+  const effort = [
+    previous?.model === model.id && previous?.effort,
+    catalog.model === model.id && catalog.effort,
+    model.default,
+    model.efforts[0],
+  ].find((v) => model.efforts.includes(v));
+  return (
+    <div className="modelPicker">
+      <label>
+        研究模型
+        <select
+          name="model"
+          required
+          value={model.id}
+          onChange={(e) => pick(e.target.value)}
+        >
+          {rows.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        推理强度
+        <select key={model.id} name="effort" required defaultValue={effort}>
+          {model.efforts.map((level: string) => (
+            <option key={level} value={level}>
+              {level}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
 function App() {
   const [snapshot, snap] = useState<{
     projects: Row[];
     sessions: Row[];
-    runs: Row[];
-  }>({ projects: [], sessions: [], runs: [] });
+  }>({ projects: [], sessions: [] });
   const [connected, online] = useState(false),
     [project, select] = useState("hand"),
     [session, choose] = useState(""),
-    [page, nav] = useState(5),
+    [page, nav] = useState(sessionList),
     [collapsed, fold] = useState(innerWidth < 850),
     [modal, dialog] = useState(""),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [path, file] = useState("");
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width:849px)");
+    const resize = () => fold(narrow.matches);
+    narrow.addEventListener("change", resize);
+    return () => narrow.removeEventListener("change", resize);
+  }, []);
   useEffect(() => {
     let es = new EventSource("/api/stream");
     es.onmessage = (e) => {
@@ -114,7 +181,9 @@ function App() {
     es.onerror = () => online(false);
     return () => es.close();
   }, []);
-  const { projects, sessions, runs } = snapshot,
+  const research = modal === "start" || modal === "resume";
+  const catalog = useLoad(research ? "models" : "");
+  const { projects, sessions } = snapshot,
     p = projects.find((x) => x.id === project) || projects[0],
     items = sessions.filter((x) => x.project === p?.id),
     s = items.find((x) => x.id === session),
@@ -132,7 +201,7 @@ function App() {
     select(id);
     choose("");
     file("");
-    go(5);
+    go(sessionList);
   }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -160,7 +229,7 @@ function App() {
         choose(result.id);
         go(0);
       }
-      if (modal === "archive" || modal === "restore") go(5);
+      if (modal === "archive" || modal === "restore") go(sessionList);
       dialog("");
     } catch (e) {
       fail(String(e));
@@ -180,62 +249,31 @@ function App() {
             <X />
           </button>
         </div>
-        <div className="label row">
-          研究项目
-          <button title="新建项目" onClick={() => dialog("create")}>
+        <nav aria-label="研究项目">
+          <div className="label">研究项目</div>
+          {projects.map((x) => (
+            <button
+              key={x.id}
+              className={"nav project " + (x.id === p?.id ? "on" : "")}
+              aria-current={x.id === p?.id ? "true" : undefined}
+              title={x.name}
+              onClick={() => switchTo(x.id)}
+            >
+              {x.hasHand ? <Hand /> : <FlaskConical />}
+              <span>{x.name}</span>
+              {running?.project === x.id && (
+                <Activity
+                  className="projectActivity"
+                  aria-label="有会话运行中"
+                />
+              )}
+            </button>
+          ))}
+          <button className="nav dim" onClick={() => dialog("create")}>
             <Plus />
+            新建项目
           </button>
-        </div>
-        {projects.map((x) => (
-          <button
-            key={x.id}
-            className={"nav project " + (x.id === p?.id ? "sel" : "")}
-            onClick={() => switchTo(x.id)}
-          >
-            {x.hasHand ? <Hand /> : <FlaskConical />}
-            <span>{x.name}</span>
-          </button>
-        ))}
-        <button className="nav dim" onClick={() => dialog("create")}>
-          <Plus />
-          新建项目
-        </button>
-        {p && (
-          <>
-            <div className="label">当前项目</div>
-            {[5, 4].map((i) => {
-              const Icon = icons[i];
-              return (
-                <button
-                  key={i}
-                  className={
-                    "nav " + (page === i || (i === 5 && page < 4) ? "on" : "")
-                  }
-                  onClick={() => go(i)}
-                >
-                  <Icon />
-                  {pages[i]}
-                </button>
-              );
-            })}
-            {running && (
-              <>
-                <div className="label">正在运行</div>
-                <button
-                  className="nav"
-                  onClick={() => {
-                    switchTo(running.project);
-                    choose(running.id);
-                    go(1);
-                  }}
-                >
-                  <Activity />
-                  <span>{running.name}</span>
-                </button>
-              </>
-            )}
-          </>
-        )}
+        </nav>
         <div className="foot">
           <span className={"dot " + (connected ? "green" : "")} />
           {connected ? "本地服务已连接" : "连接中…"}
@@ -247,26 +285,51 @@ function App() {
           <button title="切换侧栏" onClick={() => fold(!collapsed)}>
             <PanelLeft />
           </button>
-          <span>研究项目</span>
-          <ChevronRight />
-          <b>{p?.id}</b>
-          <ChevronRight />
-          {page < 4 ? (
-            <button onClick={() => go(5)}>研究会话</button>
-          ) : (
-            pages[page]
-          )}
-          {page < 4 && (
+          {p && (
             <>
+              <button
+                className="crumb"
+                onClick={() => switchTo(p.id)}
+                title={p.name}
+              >
+                {p.name}
+              </button>
               <ChevronRight />
-              {pages[page]}
+              {page === sessionList ? (
+                <b>研究会话</b>
+              ) : (
+                <>
+                  <button onClick={() => go(sessionList)}>研究会话</button>
+                  <ChevronRight />
+                  <b className="crumb" title={s?.name}>
+                    {s?.name}
+                  </b>
+                </>
+              )}
             </>
+          )}
+          {running && (
+            <button
+              className="liveLink"
+              title={"打开研究活动 · " + running.name}
+              aria-label={status[running.status] + " · " + running.name}
+              onClick={() => {
+                select(running.project);
+                choose(running.id);
+                file("");
+                go(1);
+              }}
+            >
+              <Activity />
+              {status[running.status]}
+              <span>{running.name}</span>
+            </button>
           )}
         </header>
         <main>
           {p ? (
             <>
-              {page >= 4 ? (
+              {page === sessionList ? (
                 <div className="row heading">
                   <div>
                     <h1>{p.name}</h1>
@@ -277,6 +340,9 @@ function App() {
                   </div>
                   <button
                     className="primary"
+                    title={
+                      running ? "暂停或结束当前研究后可新建会话" : undefined
+                    }
                     disabled={!!running || !connected}
                     onClick={() => dialog("start")}
                   >
@@ -289,7 +355,10 @@ function App() {
                   <>
                     <div className="row heading">
                       <div>
-                        <button className="link" onClick={() => go(5)}>
+                        <button
+                          className="link"
+                          onClick={() => go(sessionList)}
+                        >
                           ← 全部会话
                         </button>
                         <h1>{s.name}</h1>
@@ -360,7 +429,7 @@ function App() {
                       )
                     )}
                     <div className="tabs">
-                      {pages.slice(0, 4).map((label, i) => {
+                      {pages.map((label, i) => {
                         const Icon = icons[i];
                         return (
                           <button
@@ -377,7 +446,7 @@ function App() {
                   </>
                 )
               )}
-              {page === 5 ? (
+              {page === sessionList ? (
                 <Sessions
                   key={p.id}
                   items={items}
@@ -388,35 +457,12 @@ function App() {
                     file("");
                     go(0);
                   }}
-                  settings={() => go(4)}
                 />
-              ) : page === 4 ? (
-                <section>
-                  <h2>研究目标</h2>
-                  <p className="prose">{p.goal}</p>
-                  <hr />
-                  <p>
-                    项目文件　<code>projects/{p.id}/project.toml</code>
-                  </p>
-                  <p>
-                    初始环境　<code>projects/{p.id}/workspace/</code>
-                  </p>
-                  <p>修改项目文件后，新会话将使用更新后的配置。</p>
-                </section>
               ) : !s ? (
                 <section>正在读取会话…</section>
               ) : (
                 <div key={s.id + s.turns.length + s.status}>
-                  {page === 0 && (
-                    <Overview
-                      s={s}
-                      runs={runs
-                        .filter((r) => r.session === s.id)
-                        .sort((a, b) => a.id - b.id)}
-                      open={open}
-                      go={go}
-                    />
-                  )}
+                  {page === 0 && <SessionOverview s={s} open={open} go={go} />}
                   {page === 1 && <Turns s={s} open={open} />}
                   {page === 2 && <Files s={s} path={path} file={file} />}
                   {page === 3 && <Report s={s} open={open} />}
@@ -503,14 +549,14 @@ function App() {
                     {s!.turns.length + 1} 轮。
                   </p>
                 )}
+                <ModelPicker
+                  catalog={catalog}
+                  previous={modal === "resume" ? s?.turns.at(-1) : undefined}
+                />
                 <label>
                   本轮补充说明（可选）
                   <textarea rows={3} name="note" placeholder="只对本会话生效" />
                 </label>
-                <p>
-                  使用本机 Codex 额度，无时间上限。可手动暂停，Codex
-                  结束本轮后可再次继续。
-                </p>
               </>
             ) : modal === "rename" ? (
               <label>
@@ -532,8 +578,17 @@ function App() {
               </p>
             )}
             {error && <p role="alert">{error}</p>}
-            <button disabled={busy} className="primary">
-              {busy ? "处理中…" : modal === "create" ? "创建项目" : "确认"}
+            <button
+              disabled={busy || (research && !catalog?.models?.length)}
+              className="primary"
+            >
+              {busy
+                ? "处理中…"
+                : modal === "create"
+                  ? "创建项目"
+                  : research
+                    ? "启动 Goal 研究"
+                    : "确认"}
             </button>
           </form>
         </div>
@@ -541,253 +596,136 @@ function App() {
     </div>
   );
 }
-function Overview({ s, runs, open, go }: any) {
-  const raw = useLoad(
-    runs.length === 2 ? "file/" + s.id + "?path=drops.jsonl" : "",
+function SessionOverview({ s, go, open }: any) {
+  const turns: Row[] = s.turns;
+  const files = useLoad("files/" + s.id);
+  const policy = "freeze/nominal/policy.py";
+  const submitted =
+    Array.isArray(files) && files.some((x) => x.path === policy);
+  const clips: Clip[] = s.videos || [];
+  const [now, tick] = useState(Date.now);
+  const live = ["running", "pausing"].includes(s.status);
+  useEffect(() => {
+    if (!live) return;
+    const timer = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [live]);
+  const elapsed = turns.reduce(
+    (sum, t) =>
+      sum +
+      Math.max(
+        0,
+        (t.ended ? Date.parse(t.ended) : now) - Date.parse(t.started),
+      ),
+    0,
   );
-  const [seed, setSeed] = useState(200);
-  if (!raw?.text || runs.length !== 2)
-    return (
-      <>
-        <Turns s={s} open={open} />
-      </>
-    );
-  const drops: Row[] = raw.text
-    .trim()
-    .split("\n")
-    .flatMap((t: string) => {
-      try {
-        return [JSON.parse(t)];
-      } catch {
-        return [];
-      }
-    });
-  const val = drops.filter((x) => x.stage === "validation"),
-    base = val.filter((x) => x.policy === "baseline"),
-    cand = val.filter((x) => x.policy === "candidate");
-  const pairs = cand.filter((x) => base.some((y) => y.seed === x.seed));
-  if (!pairs.length) return <Turns s={s} open={open} />;
-  const current = pairs.find((x) => x.seed === seed) || pairs[0];
-  const count = (arr: Row[]) => arr.filter((x) => x.held).length;
-  const avg = (arr: Row[]) =>
-    arr.reduce((v, x) => v + x.contact_ms, 0) / arr.length;
-  const old = avg(base),
-    now = avg(cand),
-    bad = pairs.find((x) => !x.held);
+  const seconds = Math.floor(elapsed / 1000);
+  const duration = [
+    Math.floor(seconds / 3600),
+    Math.floor(seconds / 60) % 60,
+    seconds % 60,
+  ]
+    .map((x) => String(x).padStart(2, "0"))
+    .join(":");
+  const message = s.activity
+    .slice()
+    .reverse()
+    .find((a: Row) => a.message)?.message;
+  const summary = message
+    ?.split(/\n(?=\s*(?:#|\||```))/)[0]
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\*\*|`|^#+\s*/gm, "")
+    .trim();
+  const latest = s.activity.at(-1);
   return (
     <>
-      <div className="intro">
-        <strong>接笔短测</strong>
-        <span>观察前 2 秒</span>
-        <span>{drops.length} 次仿真</span>
-        <span>{pairs.length} 组配对复测</span>
-        <button className="link" onClick={() => go(3)}>
-          研究报告 <ArrowUpRight />
-        </button>
-      </div>
-      <div className="grid">
-        <section className="player">
-          <div className="row cap">
-            <h2>
-              <ScanLine />
-              同步回放
-            </h2>
-            <select
-              aria-label="回放种子"
-              value={current.seed}
-              onChange={(e) => setSeed(+e.target.value)}
-            >
-              {pairs.map((t) => (
-                <option key={t.seed} value={t.seed}>
-                  种子 {t.seed} · {t.held ? "托住" : "落地"}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Replay seed={current.seed} ids={runs.map((r: Row) => r.id)} />
-        </section>
-        <section className="result">
-          <h2>
-            <CheckCheck />
-            配对验证
-          </h2>
-          <p>2 秒末仍托住笔</p>
-          <div className="number">
-            {count(cand)}
-            <small> / {cand.length} 次</small>
-          </div>
-          {[base, cand].map((set, i) => (
-            <div key={i} className="barrow">
-              <span>{i ? "候选" : "基线"}</span>
-              <div>
-                {set.map((x) => (
-                  <button
-                    title={"种子 " + x.seed}
-                    onClick={() => setSeed(x.seed)}
-                    key={x.seed}
-                    className={
-                      (x.held ? "pass" : "miss") +
-                      (current.seed === x.seed ? " focus" : "")
-                    }
-                  />
-                ))}
-              </div>
-              <b>
-                {count(set)}/{set.length}
-              </b>
+      <div className={"summaryGrid" + (clips.length ? " hasVideo" : "")}>
+        {clips.length > 0 && <ProjectVideo sid={s.id} clips={clips} />}
+        <div className="sessionSummary">
+          <section>
+            <div className="row">
+              <h2>
+                <Activity />
+                最新进展
+              </h2>
+              <button className="link" onClick={() => go(1)}>
+                研究活动 <ArrowUpRight />
+              </button>
             </div>
-          ))}
-          <hr />
-          <p>
-            平均接触时间{" "}
-            <span className="delta">
-              {now >= old ? "+" : ""}
-              {Math.round(now - old)} ms
-            </span>
-          </p>
-          <div className="times">
-            {Math.round(old)} →{" "}
-            <strong>{Math.round(now).toLocaleString()} ms</strong>
-          </div>
-          <p className="note">本轮只测接笔，尚未验证一分钟连续转笔。</p>
-          {bad && (
-            <button className="warn" onClick={() => setSeed(bad.seed)}>
-              <CircleAlert />
-              查看失败样本 · {bad.seed}
-              <ChevronRight />
-            </button>
-          )}
-        </section>
-      </div>
-      <div className="grid lower">
-        <Sweep drops={drops} s={s} />
-        <section>
-          <h2>策略改动</h2>
-          <p>{s.events.find((x: Row) => x.stage === "search")?.hypothesis}</p>
-          <button className="link" onClick={() => open("@diff")}>
-            <GitCompareArrows />
-            比较策略源码
-          </button>
-          <hr />
-          <button className="link" onClick={() => open("search.py")}>
-            <FileCode />
-            查看搜索程序
-          </button>
-        </section>
-      </div>
-      <section>
-        <h2>逐次复测</h2>
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                {["种子", "基线接触", "候选接触", "变化", "候选结果", ""].map(
-                  (k) => (
-                    <th key={k}>{k}</th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {pairs.map((x) => {
-                const b = base.find((y) => y.seed === x.seed)!;
-                return (
-                  <tr key={x.seed}>
-                    <td>{x.seed}</td>
-                    <td>{b.contact_ms} ms</td>
-                    <td>{x.contact_ms} ms</td>
-                    <td>{x.contact_ms - b.contact_ms} ms</td>
-                    <td>{x.held ? "托住" : "落地"}</td>
-                    <td>
-                      <button
-                        className="link"
-                        onClick={() => {
-                          setSeed(x.seed);
-                          document.querySelector(".player")?.scrollIntoView();
-                        }}
-                      >
-                        回放 <Play />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+            {summary ? (
+              <p className="prose briefText">{summary}</p>
+            ) : (
+              <p>
+                {latest
+                  ? "近期记录仅包含命令，可在研究活动中查看输出。"
+                  : "等待首条研究记录。"}
+              </p>
+            )}
+            {latest?.command && (
+              <details>
+                <summary>最近执行的命令</summary>
+                <pre>{latest.command}</pre>
+              </details>
+            )}
+            {s.status === "failed" && (
+              <p role="alert">本轮执行失败，请查看运行记录。</p>
+            )}
+          </section>
+          <section>
+            <h2>
+              <FileText />
+              研究目标
+            </h2>
+            <details>
+              <summary>{s.goal.split("\n")[0]}</summary>
+              <p className="prose">{s.goal.split("\n").slice(1).join("\n")}</p>
+            </details>
+            {turns.at(-1)?.mode === "goal" && (
+              <p>
+                Codex Goal · {turns.at(-1)?.model || "连接中"}
+                {turns.at(-1)?.effort && " · " + turns.at(-1)?.effort}
+                {turns.at(-1)?.steps > 0 &&
+                  " · 本轮第 " + turns.at(-1)?.steps + " 步"}
+              </p>
+            )}
+            {s.status === "achieved" && (
+              <small>目标由 Agent 自评，尚需独立验收。</small>
+            )}
+            {turns.at(-1)?.note && (
+              <details>
+                <summary>本轮补充说明</summary>
+                <p>{turns.at(-1)?.note}</p>
+              </details>
+            )}
+            {turns.length > 0 && (
+              <div className="row">
+                <small>累计运行时长</small>
+                <strong>{duration}</strong>
+              </div>
+            )}
+            <div className="actions">
+              {submitted && (
+                <button onClick={() => open(policy)}>
+                  <FileCode />
+                  提交代码
+                </button>
+              )}
+              <button onClick={() => go(2)}>
+                <FolderOpen />
+                文件与代码
+              </button>
+              <button onClick={() => go(3)}>
+                <NotebookText />
+                研究报告
+              </button>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </>
   );
 }
-function Sweep({ drops, s }: { drops: Row[]; s: Row }) {
-  const [hover, point] = useState<number>();
-  const a = drops.filter((x) => x.stage === "search"),
-    angles = Array.from(new Set(a.map((t) => +t.policy.split("_")[1]))).sort(
-      (a, b) => a - b,
-    );
-  const vals = angles.map((x) => {
-    let rows = a.filter((t) => +t.policy.split("_")[1] === x);
-    return rows.reduce((v, t) => v + t.contact_ms, 0) / rows.length;
-  });
-  const selected = angles.indexOf(
-    s.events.find((x: Row) => x.stage === "search")?.metrics.selected_rad,
-  );
-  const hi = hover ?? Math.max(0, selected);
-  const x = (i: number) =>
-      55 + ((angles[i] - angles[0]) / (angles.at(-1)! - angles[0])) * 488,
-    y = (v: number) => 138 - (v - 900) * 0.19;
-  if (angles.length < 2) return null;
-  return (
-    <section>
-      <div className="row">
-        <h2>
-          <ChartNoAxesCombined />
-          卷指角度搜索
-        </h2>
-        <span className="badge">
-          {angles[hi]} rad · {vals[hi].toFixed(1)} ms
-        </span>
-      </div>
-      <p>开发集平均接触时间（ms） · 每档 4 次</p>
-      <svg
-        className="curve"
-        viewBox="0 0 580 178"
-        onMouseLeave={() => point(undefined)}
-      >
-        {[900, 1100, 1300, 1500].map((v) => (
-          <g key={v}>
-            <text x="0" y={y(v) + 4}>
-              {v}
-            </text>
-            <path d={"M48 " + y(v) + "H560"} stroke="#e2e8ee" />
-          </g>
-        ))}
-        <polyline
-          points={vals.map((v, i) => x(i) + "," + y(v)).join(" ")}
-          stroke="#008473"
-          strokeWidth="2.7"
-          fill="none"
-        />
-        {angles.map((v, i) => (
-          <g key={i} onMouseEnter={() => point(i)} onClick={() => point(i)}>
-            <circle
-              cx={x(i)}
-              cy={y(vals[i])}
-              r={hi === i ? 10 : 5}
-              fill={i === selected ? "#ec9245" : "#007f70"}
-            />
-            <text x={x(i)} y="164" textAnchor="middle">
-              {v}
-            </text>
-            <circle cx={x(i)} cy={y(vals[i])} r={24} fill="transparent" />
-          </g>
-        ))}
-      </svg>
-      <small>横轴为弯曲幅度（rad） · 橙色为选定值</small>
-    </section>
-  );
-}
-function Sessions({ items, project, running, enter, settings }: any) {
+function Sessions({ items, project, running, enter }: any) {
   const [query, search] = useState(""),
     [tab, filter] = useState("all");
   const group = (s: Row) =>
@@ -810,18 +748,22 @@ function Sessions({ items, project, running, enter, settings }: any) {
   );
   return (
     <>
-      <section className="brief">
-        <div className="row">
-          <h2>
-            <FileText />
-            项目目标
-          </h2>
-          <button className="link" onClick={settings}>
-            查看项目 <ChevronRight />
-          </button>
+      <details className="projectPrompt">
+        <summary>
+          <FileText />
+          <strong>项目提示词</strong>
+          <span>{project.goal.split("\n")[0]}</span>
+          <ChevronRight />
+        </summary>
+        <div>
+          <p className="prose">{project.goal}</p>
+          <p>
+            新会话读取 <code>projects/{project.id}/GOAL.md</code>
+            ，已有会话沿用创建时的版本。
+          </p>
+          <small>初始工作目录 · projects/{project.id}/workspace/</small>
         </div>
-        <p>{project.goal.split("\n")[0]}</p>
-      </section>
+      </details>
       <div className="row tools">
         <h2>研究会话</h2>
         <div className="find">
@@ -851,39 +793,42 @@ function Sessions({ items, project, running, enter, settings }: any) {
           </button>
         ))}
       </div>
-      {running && (
-        <p>本机正在运行「{running.name}」。暂停或结束后可启动其他研究。</p>
+      {running && running.project !== project.id && (
+        <p>其他项目正在研究中，暂停或结束后可新建会话。</p>
       )}
       <section className="shelf">
         {rows.length ? (
-          rows.map((x: Row) => (
-            <button
-              className="sessionRow"
-              key={x.id}
-              onClick={() => enter(x.id)}
-            >
-              <span className="glyph">
-                <History />
-              </span>
-              <span className="name">
-                <strong>{x.name}</strong>
+          rows.map((x: Row) => {
+            const Icon = sessionIcons[x.status] || History;
+            return (
+              <button
+                className="sessionRow"
+                key={x.id}
+                onClick={() => enter(x.id)}
+              >
+                <span className={"glyph " + x.status}>
+                  <Icon />
+                </span>
+                <span className="name">
+                  <strong>{x.name}</strong>
+                  <small>
+                    {x.turns.at(-1)?.note ||
+                      (x.turns.length ? "沿用项目目标" : "旧版记录 · 仅供查阅")}
+                  </small>
+                </span>
+                <span className={"badge " + x.status}>
+                  {status[x.status] || x.status}
+                </span>
+                <small>{x.turns.length || 1} 轮</small>
                 <small>
-                  {x.turns.at(-1)?.note ||
-                    (x.turns.length ? "沿用项目目标" : "旧版记录 · 仅供查阅")}
+                  {x.updated
+                    ? x.updated.slice(0, 16).replace("T", " ")
+                    : stamp(x.id)}
                 </small>
-              </span>
-              <span className={"badge " + x.status}>
-                {status[x.status] || x.status}
-              </span>
-              <small>{x.turns.length || 1} 轮</small>
-              <small>
-                {x.updated
-                  ? x.updated.slice(0, 16).replace("T", " ")
-                  : stamp(x.id)}
-              </small>
-              <ChevronRight />
-            </button>
-          ))
+                <ChevronRight />
+              </button>
+            );
+          })
         ) : (
           <div className="empty">
             <Layers size={32} />
@@ -907,124 +852,66 @@ function Sessions({ items, project, running, enter, settings }: any) {
     </>
   );
 }
-function Preview({ s, n }: any) {
-  const [state, set] = useState<Row>({}),
-    [shown, show] = useState<Row>(),
-    [follow, toggle] = useState(true);
-  const live =
-    ["running", "pausing"].includes(s.status) && n === s.turns.length;
-  useEffect(() => {
-    let stale = false,
-      t: number;
-    async function poll() {
-      try {
-        let x = await api("preview/" + s.id + "/" + n);
-        if (stale) return;
-        set(x);
-        if (x.clip) show((prev) => prev ?? x);
-        if (!live && ["ready", "waiting", "error"].includes(x.state)) return;
-      } catch {
-        if (stale) return;
-        set({ state: "error" });
-      }
-      t = window.setTimeout(poll, 2300);
-    }
-    poll();
-    return () => {
-      stale = true;
-      clearTimeout(t);
-    };
-  }, [s.id, n, live]);
-  const pending = state.clip && state.clip !== shown?.clip;
+type Clip = { id: string; name: string; turn: number; version: string };
+function ProjectVideo({ sid, clips }: { sid: string; clips: Clip[] }) {
+  const [chosen, select] = useState("");
+  const [playing, setPlaying] = useState<Clip>();
+  const [error, setError] = useState(false);
+  const next = clips.find((x) => x.id === chosen) ?? clips[0];
+  const clip = playing ?? next;
+  const pending = clip.version !== next.version || clip.id !== next.id;
+  function change(x: Clip) {
+    setPlaying(x);
+    setError(false);
+  }
   return (
-    <section className="preview">
-      <div className="screen">
-        {shown ? (
-          <video
-            controls
-            muted
-            autoPlay
-            playsInline
-            key={shown.clip}
-            loop={!follow || !pending}
-            onEnded={() => {
-              if (follow && pending) show(state);
-            }}
-            src={
-              "/api/preview/" +
-              s.id +
-              "/" +
-              shown.turn +
-              "/" +
-              shown.clip +
-              ".mp4"
-            }
-          />
-        ) : (
-          <div>
-            <ScanLine size={30} />
-            <div>
-              {state.state === "error"
-                ? "无法生成预览"
-                : state.state === "rendering"
-                  ? "正在渲染仿真片段…"
-                  : live
-                    ? "等待仿真产生轨迹…"
-                    : "本轮尚无可回放的轨迹"}
-            </div>
-          </div>
-        )}
-      </div>
-      <div>
+    <section className="movie">
+      <div className="row">
         <h2>
-          <Activity />
-          {shown?.reconstructed ? "候选动作复现" : "仿真回放"}
+          <Play />
+          实验回放
         </h2>
-        {shown?.reconstructed ? (
-          <p>
-            根据停止前保存的 p1.npy 第一个候选重跑 8.8 秒，初始偏移 +1
-            mm。画面从握笔后开始。
-          </p>
+        {clips.length > 1 ? (
+          <select
+            aria-label="切换回放"
+            value={clip.id}
+            onChange={(e) => {
+              const x = clips.find((v) => v.id === e.target.value);
+              if (x) {
+                select(x.id);
+                change(x);
+              }
+            }}
+          >
+            {clips.map((x) => (
+              <option key={x.id} value={x.id}>
+                第 {x.turn} 轮 · {x.name.replace(/^\d+\s+/, "")}
+              </option>
+            ))}
+          </select>
         ) : (
-          <>
-            <p>
-              {shown && shown.turn !== n
-                ? "等待本轮仿真，暂时显示第 " + shown.turn + " 轮的片段。"
-                : live
-                  ? "自动抽取最近的仿真片段，播放完当前片段后更新。"
-                  : "显示这一轮最后保存的仿真片段。"}
-              抽样包含失败尝试，不能据此判断通过率。
-            </p>
-            {shown && (
-              <small>
-                采样时间　
-                {new Date(Number(shown.clip.split("-")[0])).toLocaleTimeString(
-                  "zh-CN",
-                )}
-              </small>
-            )}
-            {live && (
-              <label className="following">
-                <input
-                  type="checkbox"
-                  checked={follow}
-                  onChange={(e) => toggle(e.target.checked)}
-                />
-                跟随最新片段
-              </label>
-            )}
-            {pending && (
-              <button onClick={() => show(state)}>
-                <RefreshCw />
-                播放最新片段
-              </button>
-            )}
-          </>
-        )}
-        {state.state === "error" && (
-          <p role="alert">渲染失败，请检查 MuJoCo 和 FFmpeg。</p>
+          <small>{clip.name.replace(/^\d+\s+/, "")}</small>
         )}
       </div>
+      <video
+        key={clip.id + clip.version}
+        controls
+        autoPlay
+        playsInline
+        muted
+        loop={!pending}
+        onLoadedMetadata={() => change(clip)}
+        onError={() => setError(true)}
+        onEnded={() => change(next)}
+        src={"/api/media/" + sid + "/" + clip.id + ".mp4?v=" + clip.version}
+      />
+      {pending && (
+        <button className="link" onClick={() => change(next)}>
+          <RefreshCw />
+          播放更新
+        </button>
+      )}
+      {error && <p role="alert">无法播放这段视频，请检查文件是否完整。</p>}
     </section>
   );
 }
@@ -1046,7 +933,6 @@ function Turns({ s, open }: any) {
   const t = s.turns[n - 1];
   return (
     <>
-      {s.preview && <Preview key={"preview-" + n} s={s} n={n || 1} />}
       {t && (
         <section>
           <div className="row">
@@ -1071,6 +957,11 @@ function Turns({ s, open }: any) {
             {t.started.slice(0, 19).replace("T", " ")} 至{" "}
             {t.ended?.slice(0, 19).replace("T", " ") || "现在"}
           </p>
+          {t.model && (
+            <p>
+              Codex Goal · {t.model} · {t.effort} · {t.steps || 0} 步
+            </p>
+          )}
           {t.note && <p className="prose">{t.note}</p>}
           {t.status === "failed" && (
             <p role="alert">{t.error || "执行失败，请检查本轮 stderr.log。"}</p>
@@ -1236,6 +1127,7 @@ function Report({ s, open }: any) {
       )
     )
       return;
+    fail("");
     try {
       set(await api("report", { id: s.id }));
     } catch (e) {

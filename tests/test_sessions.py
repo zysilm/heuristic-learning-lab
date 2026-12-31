@@ -41,6 +41,8 @@ class Sessions(unittest.TestCase):
             sid = lab.start("test", "抓笔")["id"]
             d = lab.folder(sid)
             cmd = spawn.call_args.args[0]
+            self.assertTrue(cmd[-1].startswith("【HL Lab 第 1 轮】"))
+            self.assertNotIn("HL Lab 第", (d / "goal.md").read_text())
             self.assertNotIn("--ephemeral", cmd)
             self.assertNotIn("分钟", cmd[-1])
             (d / "work" / "progress").write_text("1")
@@ -61,6 +63,8 @@ class Sessions(unittest.TestCase):
             cmd = spawn.call_args.args[0]
             self.assertEqual(cmd[-3:-1], ["resume", tid])
             self.assertEqual(spawn.call_args.kwargs["cwd"], d / "work")
+            self.assertTrue(cmd[-1].startswith("【HL Lab 第 2 轮】"))
+            self.assertNotIn("旧轮次对照", cmd[-1])
             self.assertIn("继续测试", cmd[-1])
             lab.watch(p, d)
             self.assertEqual(len(lab.summary(d)["turns"]), 2)
@@ -98,3 +102,55 @@ class Sessions(unittest.TestCase):
         np.full((2, 29), np.nan, dtype="<f4").tofile(path)
         with self.assertRaises(ValueError):
             preview.read(path)
+
+    def test_goal_selection_and_completion(self):
+        p = MagicMock(pid=4321)
+        p.wait.return_value = 0
+        models = {"models": [{"id": "demo", "efforts": ["low", "max"]}]}
+        with (
+            patch.object(lab, "models", return_value=models),
+            patch.object(lab.subprocess, "Popen", return_value=p) as spawn,
+            patch.object(lab.threading, "Thread"),
+        ):
+            with self.assertRaises(ValueError):
+                lab.start("test", model="demo", effort="unavailable")
+            spawn.assert_not_called()
+            sid = lab.start("test", model="demo", effort="max")["id"]
+            d = lab.folder(sid)
+            cmd = spawn.call_args.args[0]
+            self.assertEqual(cmd[-4:-1], ["--model", "demo", "max"])
+            self.assertIn("目标", cmd[-1])
+            tid = "00000000-0000-4000-8000-000000000001"
+            log = d / "turns/0001/agent.jsonl"
+
+            def event(kind, **fields):
+                with log.open("a") as f:
+                    print(json.dumps(dict(type=kind, **fields)), file=f)
+
+            event("thread.started", model="demo", effort="max", thread_id=tid)
+            event("turn.completed", number=1, status="completed")
+            event("turn.started", number=2)
+            self.assertEqual(lab.summary(d)["status"], "running")
+            self.assertEqual(lab.summary(d)["turns"][0]["steps"], 2)
+            event("goal.ended", turns=2, status="blocked")
+            lab.watch(p, d)
+            self.assertEqual(lab.summary(d)["status"], "blocked")
+            lab.resume(sid, model="demo", effort="low")
+            self.assertEqual(
+                spawn.call_args.args[0][-6:-1],
+                ["--model", "demo", "low", "resume", tid],
+            )
+            log = d / "turns/0002/agent.jsonl"
+            event("thread.started", model="demo", effort="low", thread_id=tid)
+            event("goal.ended", turns=1, status="complete")
+            lab.watch(p, d)
+            self.assertEqual(lab.summary(d)["status"], "achieved")
+            self.assertEqual(
+                [x["effort"] for x in lab.metadata(d)["turns"]], ["max", "low"]
+            )
+
+    def test_hand_goal_includes_public_prompts(self):
+        hand = lab.ROOT / "projects/hand"
+        goal = (hand / "GOAL.md").read_text()
+        for name in ("prompt.txt", "followup.txt"):
+            self.assertIn((hand / "prompts" / name).read_text().strip(), goal)

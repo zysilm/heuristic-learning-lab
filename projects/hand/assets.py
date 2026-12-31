@@ -15,8 +15,8 @@ REV = "0a8b3111993b4d71584fcee4a73641dab42c0d54"
 UPSTREAM = f"Trinkle23897/beating-neural-nets/{REV}/unitree"
 RAW = "https://raw.githubusercontent.com/"
 SCENE = "04d32013c179d2f3272e0d4bb07e473465a25f9193ab30be94ae449903fd22cc"
+EVALUATOR = "9130a1f182bdc7e12cc4635c536236ebbe925ad14209e1d6a874ff2af6d86205"
 REFERENCES = {
-    "eval.py": "9130a1f182bdc7e12cc4635c536236ebbe925ad14209e1d6a874ff2af6d86205",
     "365b.py": "03f54aafa3c4c2de609832a572a0e46242929403bbbad74af00d6ce09f8cab3b",
     "365b-thick.py": "856e02999b8ace66e52a9cb970f21fcc03d5f7cbc7e811b0c8d4696e3ff6c19e",
 }
@@ -90,6 +90,7 @@ def main():
     )
     args = parser.parse_args()
     prepare(HERE / "workspace")
+    fetch(REF / "eval.py", f"{RAW}{UPSTREAM}/eval.py", EVALUATOR)
     for project in HERE.parent.iterdir():
         config = project / "project.toml"
         workspace = project / "workspace"

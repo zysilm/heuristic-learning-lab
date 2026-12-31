@@ -247,6 +247,7 @@ def video(trace: Path, dest: Path):
 def _render(trace, dest):
     with np.load(trace) as f:
         q = f["q"]
+        overview = "overview" in f
     m = mj.MjModel.from_binary_path(str(PLANT / "scene.mjb"))
     m.vis.headlight.ambient[:] = 0.48
     m.vis.headlight.diffuse[:] = 0.84
@@ -256,6 +257,9 @@ def _render(trace, dest):
     mj.mjv_defaultCamera(cam)
     cam.lookat[:] = [-0.095, 0, 0.225]
     cam.distance, cam.azimuth, cam.elevation = 0.75, 27, -48
+    if overview:
+        cam.lookat[:] = [-0.095, 0, 0.115]
+        cam.distance, cam.azimuth, cam.elevation = 0.58, 90, -89.99
     cmd = [
         "ffmpeg",
         "-loglevel",
@@ -287,6 +291,21 @@ def _render(trace, dest):
                 d.qpos[:] = x
                 mj.mj_forward(m, d)
                 renderer.update_scene(d, camera=cam)
+                if overview:
+                    scene = renderer.scene
+                    for sign, color in [
+                        (1, [1, 0.04, 0.18, 1]),
+                        (-1, [0.02, 0.92, 1, 1]),
+                    ]:
+                        mj.mjv_initGeom(
+                            scene.geoms[scene.ngeom],
+                            mj.mjtGeom.mjGEOM_SPHERE,
+                            np.full(3, 0.011),
+                            x[22:25] + sign * 0.115 * shaft(x),
+                            np.eye(3).flatten(),
+                            np.array(color, "f"),
+                        )
+                        scene.ngeom += 1
                 proc.stdin.write(renderer.render().tobytes())
         if proc.returncode:
             raise RuntimeError("ffmpeg failed")

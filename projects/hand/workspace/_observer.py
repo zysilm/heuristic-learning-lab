@@ -1,6 +1,7 @@
 """Optional, passive recorder for the local viewer. Never render in a simulation."""
 
 import atexit
+import fcntl
 import os
 import time
 import tempfile
@@ -13,10 +14,10 @@ class Observer:
     def __init__(self, module, directory):
         self.module = module
         self.directory = directory
-        self.frames = deque(maxlen=2000)
+        self.frames = deque(maxlen=12000)
         self.data = None
         atexit.register(self.flush, True)
-        self.last = self.checked = 0
+        self.last = self.checked = self.saved = 0
 
     def __getattr__(self, name):
         return getattr(self.module, name)
@@ -36,7 +37,7 @@ class Observer:
             if self.data is not None and time.monotonic() - self.seen < 0.25:
                 return
             self.data = d
-            self.flush()
+            self.flush(len(self.frames) * 29 * 4 > self.saved)
             self.frames.clear()
         self.seen = time.monotonic()
         q = d.qpos
@@ -48,12 +49,15 @@ class Observer:
                 or abs(q[24] - self.z) > 0.04
             )
         ):
-            self.flush()
+            self.flush(len(self.frames) * 29 * 4 > self.saved)
             self.frames.clear()
         self.last, self.x, self.y, self.z = d.time, q[22], q[23], q[24]
         self.frames.append(q.astype("<f4").tobytes())
         n = len(self.frames)
-        if n not in (96, 400, 1200, 2000) or self.seen - self.checked < 0.2:
+        if (
+            n not in (96, 400, 1200, 2000, 4000, 8000, 12000)
+            or self.seen - self.checked < 0.2
+        ):
             return
         self.flush()
 
@@ -68,6 +72,17 @@ class Observer:
             not final and time.monotonic() - self.checked < 0.15
         ):
             return
+        # Keep a duration record even if the UI is closed. Writers share one
+        # directory lock. Readers see only complete files after atomic rename.
+        size = len(self.frames) * 29 * 4
+        longest = self.directory / "longest.bin"
+        if size > self.saved:
+            with (self.directory / "record.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                previous = longest.stat().st_size if longest.exists() else 0
+                if size > previous:
+                    self.publish(longest)
+                self.saved = max(previous, size)
         self.checked = time.monotonic()
         path = self.directory / "preview.bin"
         if (

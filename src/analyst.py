@@ -46,9 +46,26 @@ def _snapshot(sid):
     # Limit what leaves the machine. No raw session streams or binary files.
     bundle = {}
     budget = 36000
-    for p in sorted(
-        paths, key=lambda p: (Path(p).suffix not in {".csv", ".json", ".jsonl"}, p)
-    ):
+
+    # Include the researcher's conclusions and compact summaries before raw logs.
+    def priority(path):
+        file = Path(path)
+        if path.lower() in {"report.md", "results.md", "summary.md"}:
+            return 0
+        if file.suffix == ".json" and file.stem.lower() in {
+            "comparison",
+            "summary",
+            "results",
+            "metrics",
+        }:
+            return 1
+        if path.lower() in {"research.md", "notes.md"}:
+            return 2
+        if file.suffix in {".csv", ".json", ".jsonl"}:
+            return 3
+        return 4
+
+    for p in sorted(paths, key=lambda path: (priority(path), path)):
         if budget < 500 or len(bundle) >= 18:
             break
         if Path(p).suffix not in {
@@ -147,6 +164,9 @@ def start(sid):
     sessions = [s for s in runtime.listing() if s["id"] == sid]
     if len(sessions) != 1 or sessions[0]["status"] not in {
         "completed",
+        "achieved",
+        "blocked",
+        "limited",
         "ready",
         "stopped",
         "paused",

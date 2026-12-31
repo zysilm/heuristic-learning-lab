@@ -1,6 +1,7 @@
 """Filesystem projects and supervised local Codex sessions."""
 
 from functools import lru_cache
+import sys
 import datetime, hashlib, json, os, re, secrets, shutil, signal, sqlite3, subprocess, threading, tomllib
 from pathlib import Path
 
@@ -19,6 +20,8 @@ def read_project(d):
     for f in ("GOAL.md", "workspace", "project.toml"):
         if (d / f).is_symlink():
             raise ValueError("入口不能是链接")
+    from .media import renderer
+
     c = tomllib.loads((d / "project.toml").read_text())
     if not (d / "workspace").is_dir() or c.get("id", d.name) != d.name:
         raise ValueError("项目目录不完整")
@@ -27,6 +30,7 @@ def read_project(d):
         name=c.get("name", d.name),
         goal=(d / "GOAL.md").read_text(),
         template=c.get("template", "custom"),
+        renderer=renderer(d.name) is not None,
         hasHand=d.name == "hand" or c.get("template") == "hand",
     )
 
@@ -55,29 +59,61 @@ def copy_workspace(src, dst):
     )
 
 
-def invoke(task, work, log, thread=None):
+def models():
+    try:
+        job = subprocess.run(
+            [sys.executable, "-IB", str(ROOT / "src/goal_runner.py"), "--models"],
+            timeout=15,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return json.loads(job.stdout)
+    except (subprocess.SubprocessError, ValueError, OSError) as exc:
+        raise ValueError(
+            "无法获取本机 Codex 模型，请检查登录状态和 CLI 版本。"
+        ) from exc
+
+
+def validate_model(model, effort):
+    if not model and not effort:
+        return
+    if not any(
+        row["id"] == model and effort in row["efforts"] for row in models()["models"]
+    ):
+        raise ValueError("该模型或推理强度不可用，请重新选择。")
+
+
+def invoke(task, work, log, thread=None, model="", effort=""):
     env = os.environ.copy()
     for k in ("CODEX_THREAD_ID", "PYTHONPATH"):
         env.pop(k, None)
     env["PATH"] = str(ROOT / ".venv/bin") + os.pathsep + env["PATH"]
     (log / "goal.md").write_text(task)
     with (log / "agent.jsonl").open("w") as out, (log / "stderr.log").open("w") as err:
-        return subprocess.Popen(
-            [
+        if log.parent.name == "builds":
+            cmd = [
                 "codex",
                 "exec",
-                *([] if thread else ["--no-read-memories", "--no-subagents"]),
+                "--no-read-memories",
+                "--no-subagents",
                 "--web-search",
                 "disabled",
-                *(["--ephemeral"] if log.parent.name == "builds" else []),
+                "--ephemeral",
                 "--ignore-user-config",
                 "--sandbox",
                 "workspace-write",
                 "--skip-git-repo-check",
                 "--json",
-                *(["resume", thread] if thread else []),
-                task,
-            ],
+            ]
+        else:
+            cmd = [sys.executable, "-IB", str(ROOT / "src/goal_runner.py")]
+            if model:
+                cmd.extend(["--model", model, effort])
+            if thread:
+                cmd.extend(["resume", thread])
+        return subprocess.Popen(
+            [*cmd, task],
             cwd=work,
             env=env,
             stdout=out,
@@ -127,6 +163,7 @@ def create(req):
     if t == "hand":
         check_hand_assets(PROJECTS / "hand/workspace")
         copy_workspace(PROJECTS / "hand/workspace", d / "workspace")
+        copy_workspace(PROJECTS / "hand/visualization", d / "visualization")
         (d / ".gitignore").write_text(
             "/workspace/plant/scene.mjb\n/workspace/plant/friction.npz\n"
         )
@@ -135,7 +172,7 @@ def create(req):
         (d / "workspace/.gitkeep").touch()
     elif t == "codex":
         (d / "workspace").mkdir()
-        task = """你是研究项目创建者。只在本目录操作，不联网，不读外部项目。根据 GOAL.md 创建可供另一位研究者使用的最小研究环境。保留 GOAL.md 和 project.toml。写 README.md、workspace/TASK.md，按需提供可运行的环境或输入，独立验收脚本放 evaluation/。不提供答案或示范，不执行求解，不生成数据库、缓存或虚拟环境。不确定的外部依赖写清缺口，不伪造数据。任务简单时保持精简。"""
+        task = (ROOT / "src/prompts/create_project.md").read_text()
         if wait_for_project_build(invoke(task, d, job), 300) != "completed":
             raise ValueError("Codex 创建未完成，请检查 data/builds")
         if not (d / "workspace/TASK.md").is_file():
@@ -232,6 +269,20 @@ def thread_id(log):
             return e["thread_id"]
 
 
+def goal_info(log):
+    path = log / "agent.jsonl"
+    first = next(lines(path), {})
+    if not first.get("model"):
+        return {}
+    info = dict(model=first["model"], effort=first.get("effort"))
+    for event in lines(path, tail=131072):
+        if event.get("number"):
+            info["steps"] = event.get("number")
+        elif event.get("type") == "goal.ended":
+            info.update(steps=event["turns"], outcome=event["status"])
+    return info
+
+
 def summary(d):
     if not (d / "session.json").exists():
         # Earlier ephemeral runs can only be inspected.
@@ -248,7 +299,6 @@ def summary(d):
             turns=[],
             thread=None,
             updated="",
-            preview=(d / "turns/0001/preview.bin").exists(),
             goal=(d / "goal.md").read_text(),
             events=events,
             activity=recent(d),
@@ -258,6 +308,8 @@ def summary(d):
     if not m["turns"]:
         return None
     log = turn_dir(d, len(m["turns"]))
+    if m["turns"][-1].get("mode") == "goal" and not m["turns"][-1].get("ended"):
+        m["turns"][-1].update(goal_info(log))
     return dict(
         **m,
         id=d.name,
@@ -298,10 +350,10 @@ def finish(d, state):
     m = metadata(d)
     turn = m["turns"][-1]
     log = turn_dir(d, len(m["turns"]))
-    preview = d / "work" / ".hl-preview"
-    if m.get("preview") and not preview.is_symlink():
+    samples = d / "work" / ".hl-preview"
+    if samples.is_dir() and not samples.is_symlink():
         try:
-            (preview / "preview.bin").replace(log / "preview.bin")
+            samples.rename(log / "samples")
         except OSError:
             pass
     tid = thread_id(log)
@@ -310,17 +362,32 @@ def finish(d, state):
     elif tid and tid != m["thread"]:
         state = "failed"
         turn["error"] = "Codex 返回了不同的会话 ID，已保留原 ID。"
+    if turn.get("mode") == "goal":
+        turn.update(goal_info(log))
+        if state == "completed":
+            state = {
+                "complete": "achieved",
+                "paused": "paused",
+                "blocked": "blocked",
+                "usageLimited": "limited",
+                "budgetLimited": "limited",
+            }.get(turn.get("outcome"), "interrupted")
     turn.update(status=state, ended=now())
     m["updated"] = turn["ended"]
     save(d, m)
 
 
 def watch(p, d):
+    from .media import schedule
+
     global active
+    stop_sampling = threading.Event()
+    schedule(d, turn_dir(d, len(metadata(d)["turns"])), stop_sampling)
     code = p.wait()
     with guard:
         paused = metadata(d)["turns"][-1]["status"] == "pausing"
         finish(d, "paused" if paused else ("completed" if code == 0 else "failed"))
+        stop_sampling.set()
         active = None
         index()
 
@@ -334,23 +401,59 @@ def available():
         raise ValueError("已有研究在运行，请先暂停")
 
 
-def launch(d, m, task, note):
+def numbered_prompt(d, turns, task):
+    """Label the current turn. Only older, unnumbered turns need matching hints."""
+    number = len(turns) + 1
+    header = f"【HL Lab 第 {number} 轮】"
+    if turns:
+        previous = turn_dir(d, number - 1) / "goal.md"
+        if previous.is_file() and previous.read_text().startswith(
+            f"【HL Lab 第 {number - 1} 轮】"
+        ):
+            return header + "\n\n" + task
+    hints = []
+    for n, turn in enumerate(turns, 1):
+        log = turn_dir(d, n)
+        messages = (
+            item["message"] for item in reversed(recent(log)) if item.get("message")
+        )
+        anchor = " ".join(next(messages, "").split())[:72]
+        label = "已结束" if turn["status"] == "completed" else "未正常结束"
+        if turn["status"] == "paused":
+            label = "已暂停"
+        hints.append(f"第 {n} 轮（{label}）" + (f"「{anchor}…」" if anchor else ""))
+    if hints:
+        header += "\n旧轮次对照（末条回复开头，仅供定位）\n" + "\n".join(hints)
+    return header + "\n\n" + task
+
+
+def launch(d, m, task, note, model, effort):
     global proc, active
     log = turn_dir(d, len(m["turns"]) + 1)
     log.mkdir(parents=True)
+    if (PROJECTS / d.parent.name / "visualization/render.py").is_file():
+        (d / "work" / ".hl-preview").mkdir(exist_ok=True)
     m["updated"] = now()
-    m["turns"].append(dict(started=m["updated"], status="running", note=note))
+    m["turns"].append(
+        dict(started=m["updated"], status="running", note=note, mode="goal")
+    )
+    if model:
+        m["turns"][-1].update(requestedModel=model, requestedEffort=effort)
     save(d, m)
     if not (d / "goal.md").exists():
         (d / "goal.md").write_text(
             task.removesuffix("\n本轮补充说明：" + note) if note else task
         )
+    task = numbered_prompt(d, m["turns"][:-1], task) + (
+        "\n\n以上是本会话的研究目标与限制。按项目要求验证结果，只有证据支持目标已达成时才将 Goal 标记为完成。"
+        "阶段性报告或一批实验结束后，若目标尚未达到且仍有可行的研究方向，请自行继续。"
+        "如确实无法继续，请说明具体阻碍并将 Goal 标记为受阻。"
+    )
     try:
-        proc = (
-            invoke(task, d / "work", log, m["thread"])
-            if m["thread"]
-            else invoke(task, d / "work", log)
-        )
+        opts = dict(model=model, effort=effort) if model else {}
+        if m["thread"]:
+            opts["thread"] = m["thread"]
+        proc = invoke(task, d / "work", log, **opts)
     except OSError:
         finish(d, "failed")
         raise
@@ -361,7 +464,8 @@ def launch(d, m, task, note):
     return dict(id=d.name)
 
 
-def start(id, name="", note=""):
+def start(id, name="", note="", model="", effort=""):
+    validate_model(model, effort)
     if not ID.fullmatch(id):
         raise ValueError("项目 ID 无效")
     with guard:
@@ -389,18 +493,23 @@ def start(id, name="", note=""):
             + "\n仅使用当前目录中的研究材料，不访问上级目录、网络或已有答案。立即执行研究，方法与阶段自行决定。遵守任务书。"
         )
         m = dict(
-            preview=meta["hasHand"],
             name=name.strip()[:100] or "研究 " + key[4:8] + " · " + key[9:15],
             archived=False,
             thread=None,
             turns=[],
         )
-        if m["preview"]:
-            (dest / "work" / ".hl-preview").mkdir()
-        return launch(dest, m, goal + ("\n本轮补充说明：" + note if note else ""), note)
+        return launch(
+            dest,
+            m,
+            goal + ("\n本轮补充说明：" + note if note else ""),
+            note,
+            model,
+            effort,
+        )
 
 
-def resume(sid, note=""):
+def resume(sid, note="", model="", effort=""):
+    validate_model(model, effort)
     with guard:
         available()
         d = folder(sid)
@@ -411,7 +520,14 @@ def resume(sid, note=""):
             "继续本会话的研究。先核对当前目录中已保存的进度和可能中断的工作，再继续实验。遵守原任务和限制。\n"
             + (d / "goal.md").read_text()
         )
-        return launch(d, m, task + ("\n本轮补充说明：" + note if note else ""), note)
+        return launch(
+            d,
+            m,
+            task + ("\n本轮补充说明：" + note if note else ""),
+            note,
+            model,
+            effort,
+        )
 
 
 def edit(sid, name=None, archived=None):

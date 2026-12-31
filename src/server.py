@@ -2,7 +2,8 @@ import json
 import re
 import time
 from urllib.parse import urlsplit, parse_qs
-from projects.hand.evaluation import web as hand
+import os
+from . import media
 from . import inspector
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -24,6 +25,32 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(content)
 
+    def send_video(self, video):
+        size = os.fstat(video.fileno()).st_size
+        start, end = 0, size - 1
+        byte_range = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        if byte_range:
+            start = int(byte_range[1])
+            end = min(end, int(byte_range[2] or end))
+            if start > end:
+                return self.send_error(416)
+        self.send_response(206 if byte_range else 200)
+        if byte_range:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "no-cache")
+        remaining = end - start + 1
+        self.send_header("Content-Length", str(remaining))
+        self.end_headers()
+        video.seek(start)
+        while remaining:
+            chunk = video.read(min(remaining, 256 * 1024))
+            if not chunk:
+                break
+            self.wfile.write(chunk)
+            remaining -= len(chunk)
+
     def local(self):
         port = self.server.server_port
         return self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}")
@@ -37,10 +64,13 @@ class Handler(BaseHTTPRequestHandler):
         previous = None
         heartbeat = 0
         while True:
+            sessions = lab.listing()
+            for item in sessions:
+                item["videos"] = media.listing(
+                    lab.DATA / "sessions" / item["project"] / item["id"]
+                )
             snapshot = json.dumps(
-                dict(
-                    projects=lab.projects(), sessions=lab.listing(), runs=hand.history()
-                ),
+                dict(projects=lab.projects(), sessions=sessions),
                 ensure_ascii=False,
             )
             if snapshot != previous:
@@ -79,50 +109,24 @@ class Handler(BaseHTTPRequestHandler):
 
                 return self.reply(analyst.read(m[1]))
             if m := re.fullmatch(
-                r"/api/preview/([a-zA-Z0-9_-]+)/(\d{1,8})(?:/(\d{13}-[a-f0-9]{16})[.]mp4)?",
-                path,
+                r"/api/media/([a-zA-Z0-9_-]+)(?:/([0-9a-f]{24})[.]mp4)?", path
             ):
-                from projects.hand.evaluation import preview
-
                 d = lab.folder(m[1])
-                n = int(m[2])
-                if m[3]:
-                    return self.reply(
-                        (lab.turn_dir(d, n) / "clips" / (m[3] + ".mp4")).read_bytes(),
-                        mime="video/mp4",
-                    )
-                turns = (
-                    lab.metadata(d)["turns"] if (d / "session.json").exists() else []
-                )
-                if not 1 <= n <= max(1, len(turns)):
-                    raise ValueError("轮次无效")
-                live = bool(
-                    turns
-                    and n == len(turns)
-                    and turns[-1]["status"] in ("running", "pausing")
-                )
-                return self.reply(preview.latest(d, n, live))
+                if not m[2]:
+                    return self.reply(media.listing(d))
+                with media.open_video(d, m[2]) as video:
+                    return self.send_video(video)
+            if path == "/api/models":
+                try:
+                    return self.reply(lab.models())
+                except ValueError as exc:
+                    return self.reply({"error": str(exc)}, 503)
             if path == "/api/projects":
                 return self.reply(lab.projects())
             if path == "/api/sessions":
                 return self.reply(lab.listing())
             if path == "/api/stream":
                 return self.stream()
-            if path == "/api/runs":
-                return self.reply(hand.history())
-            if m := re.fullmatch(r"/api/runs/([0-9]{1,16})", path):
-                return self.reply(hand.info(int(m[1]), True))
-            if m := re.fullmatch(
-                r"/api/(video|trace)/([0-9]{1,16})/([0-9]{1,19})", path
-            ):
-                i, seed = int(m[2]), int(m[3])
-                if m[1] == "video":
-                    return hand.Handler.reply(
-                        self, hand.movie(i, seed).read_bytes(), "video/mp4"
-                    )
-                return self.reply(
-                    hand.dump(hand.trace(i, seed)).encode(), mime="application/json"
-                )
             if m := re.fullmatch(r"/api/files/([^/]+)", path):
                 return self.reply(inspector.files(m[1]))
             if m := re.fullmatch(r"/api/file/([^/]+)", path):
@@ -161,12 +165,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(analyst.read(sid))
             if self.path == "/api/create":
                 return self.reply(lab.create(o))
+            settings = dict(model=o.get("model", ""), effort=o.get("effort", ""))
             if self.path == "/api/start":
                 return self.reply(
-                    lab.start(o["project"], o.get("name", ""), o.get("note", ""))
+                    lab.start(
+                        o["project"], o.get("name", ""), o.get("note", ""), **settings
+                    )
                 )
             if self.path == "/api/resume":
-                return self.reply(lab.resume(o["id"], o.get("note", "")))
+                return self.reply(lab.resume(o["id"], o.get("note", ""), **settings))
             if self.path == "/api/rename":
                 return self.reply(lab.edit(o["id"], name=o["name"]))
             if self.path in ("/api/archive", "/api/restore"):

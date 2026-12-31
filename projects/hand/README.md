@@ -1,6 +1,6 @@
 # Dex5-S 自由转笔
 
-GOAL.md 沿用作者首轮目标。workspace 包含 Mac CPU 接口和任务规则。运行 ./hl assets 后在本地生成 16 mm 模型。原始 GPU 材料和研究文档放在 references、docs，参考策略用 ./hl assets --docs 按需获取，启动时不复制到实验工作区。prompts 中保留两轮消息，补充要求不自动发送。
+GOAL.md 合并作者的首轮目标与公开补充说明，新会话从首次启动即可看到两段要求。workspace 包含 Mac CPU 接口和任务规则。运行 ./hl assets 后在本地生成 16 mm 模型。原始 GPU 材料和研究文档放在 references、docs，参考策略用 ./hl assets --docs 按需获取，启动时不复制到实验工作区。prompts 中保留两轮消息，可核对原文。作者原流程在获得初步解法后才发送第二段。
 
 在仓库根目录执行以下命令使用已迁移的评测工具。开发模式仅运行可信代码。历史回放通过首页进入，端口 8766。
 
