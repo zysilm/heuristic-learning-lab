@@ -28,8 +28,10 @@ def read_project(d):
     return dict(
         id=d.name,
         name=c.get("name", d.name),
+        nameEn=c.get("name_en"),
         goal=(d / "GOAL.md").read_text(),
         template=c.get("template", "custom"),
+        artifact=c.get("artifact", "compact"),
         renderer=renderer(d.name) is not None,
         hasHand=d.name == "hand" or c.get("template") == "hand",
     )
@@ -150,6 +152,9 @@ def create(req):
         raise ValueError("请填写目标和合法项目 ID")
     name = req.get("name", "").strip() or goal.splitlines()[0][:40]
     t = req.get("template", "blank")
+    preference = req.get("artifact", "compact")
+    if preference not in ("compact", "free"):
+        raise ValueError("Invalid artifact preference")
     dest = PROJECTS / id
     if dest.exists() or dest.is_symlink():
         raise ValueError("项目已存在")
@@ -158,7 +163,7 @@ def create(req):
     d.mkdir(parents=True)
     (d / "GOAL.md").write_text(goal + "\n")
     (d / "project.toml").write_text(
-        f'id = "{id}"\nname = {json.dumps(name, ensure_ascii=False)}\ntemplate = "{t}"\n'
+        f'id = "{id}"\nname = {json.dumps(name, ensure_ascii=False)}\ntemplate = "{t}"\nartifact = "{preference}"\n'
     )
     if t == "hand":
         check_hand_assets(PROJECTS / "hand/workspace")
@@ -172,11 +177,23 @@ def create(req):
         (d / "workspace/.gitkeep").touch()
     elif t == "codex":
         (d / "workspace").mkdir()
-        task = (ROOT / "src/prompts/create_project.md").read_text()
+        skill = ROOT / ".agents/skills/create-project"
+        task = (
+            "Autonomous mode. Build in this draft only. Read GOAL.md as a creation brief and replace it with a researcher-facing goal. Read project.toml. No network or external files. Use the user's language. Artifact preference: "
+            + preference
+            + ". Keep project.toml unchanged.\n"
+            + "\n".join(
+                (skill / f).read_text()
+                for f in ("SKILL.md", "references/design.md", "references/delivery.md")
+            )
+        )
         if wait_for_project_build(invoke(task, d, job), 300) != "completed":
             raise ValueError("Codex 创建未完成，请检查 data/builds")
-        if not (d / "workspace/TASK.md").is_file():
-            raise ValueError("缺少任务书，请检查草稿")
+        if not all(
+            (d / f).is_file() and (d / f).read_text().strip()
+            for f in ("workspace/TASK.md", "README.md", "GOAL.md")
+        ):
+            raise ValueError("缺少任务书、目标或说明，请检查草稿")
     else:
         raise ValueError("未知模板")
     if any(
@@ -186,6 +203,13 @@ def create(req):
         raise ValueError("项目不能包含链接或数据库")
     if dest.exists():
         raise ValueError("项目已存在")
+    cfg = tomllib.loads((d / "project.toml").read_text())
+    if (
+        cfg.get("id") != id
+        or cfg.get("template") != t
+        or cfg.get("artifact") != preference
+    ):
+        raise ValueError("Unexpected project metadata")
     d.rename(dest)
     return read_project(dest)
 
@@ -372,6 +396,14 @@ def finish(d, state):
                 "usageLimited": "limited",
                 "budgetLimited": "limited",
             }.get(turn.get("outcome"), "interrupted")
+    from .artifacts import snapshot
+
+    try:
+        artifact = snapshot(d / "work", log)
+        if artifact:
+            turn["artifact"] = artifact
+    except (OSError, ValueError, RuntimeError) as exc:
+        turn["artifactError"] = str(exc)
     turn.update(status=state, ended=now())
     m["updated"] = turn["ended"]
     save(d, m)
@@ -490,6 +522,12 @@ def start(id, name="", note="", model="", effort=""):
         (dest / "snapshot.json").write_text(json.dumps(hashes))
         goal = (
             meta["goal"]
+            + "\nSubmit the chosen result in freeze/nominal/. Follow explicit project constraints. "
+            + (
+                "Prefer one small self-contained file, including all task-specific parameters, after meeting the task objective."
+                if meta["artifact"] == "compact"
+                else "Use the file format and number of files best suited to this task."
+            )
             + "\n仅使用当前目录中的研究材料，不访问上级目录、网络或已有答案。立即执行研究，方法与阶段自行决定。遵守任务书。"
         )
         m = dict(

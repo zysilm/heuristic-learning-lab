@@ -1,3 +1,5 @@
 id = "hand"
 name = "Dex5-S 灵巧手转笔"
 template = "hand"
+name_en = "Dex5-S Pen Spinning"
+artifact = "compact"

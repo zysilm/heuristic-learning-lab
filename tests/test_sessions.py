@@ -154,3 +154,43 @@ class Sessions(unittest.TestCase):
         goal = (hand / "GOAL.md").read_text()
         for name in ("prompt.txt", "followup.txt"):
             self.assertIn((hand / "prompts" / name).read_text().strip(), goal)
+
+    def test_round_artifacts(self):
+        from src import artifacts
+
+        d = lab.DATA / "sessions/test/example"
+        work = d / "work/freeze/nominal"
+        (work / "nested").mkdir(parents=True)
+        (work / "nested/blob").write_bytes(b"\0a")
+        (work / "agent.rs").write_text("one")
+        m = dict(thread=None, turns=[])
+        for n in (1, 2):
+            lab.turn_dir(d, n).mkdir(parents=True)
+            m["turns"].append(dict(status="running"))
+            lab.save(d, m)
+            lab.finish(d, "completed")
+            m = lab.metadata(d)
+            (work / "agent.rs").write_text("two")
+        self.assertEqual(m["turns"][0]["artifact"], dict(count=2, size=5))
+        for n, text in enumerate(["one", "two"], 1):
+            archive = artifacts.archive_path("example", n)
+            self.assertEqual(artifacts.preview(archive, 0)["text"], text)
+            self.assertIsNone(artifacts.preview(archive, 1)["text"])
+        (work / "unsafe").symlink_to(self.root)
+        with self.assertRaises(ValueError):
+            artifacts.snapshot(d / "work", d)
+
+    def test_creation_modes(self):
+        def generate(task, draft, job):
+            self.assertIn("Autonomous mode", task)
+            self.assertIn("Artifact preference: free", task)
+            (draft / "workspace/TASK.md").write_text("test")
+            (draft / "README.md").write_text("test")
+            return MagicMock(wait=MagicMock(return_value=0))
+
+        with patch.object(lab, "invoke", side_effect=generate):
+            project = lab.create(
+                dict(id="new", goal="demo", template="codex", artifact="free")
+            )
+        self.assertEqual(project["artifact"], "free")
+        self.assertEqual(lab.read_project(lab.PROJECTS / "test")["artifact"], "compact")

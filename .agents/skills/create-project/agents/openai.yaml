@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create HL Lab Project"
+  short_description: "Design a research task or build a runnable HL Lab project"
+  default_prompt: "Use $create-project to design an HL Lab project with me."

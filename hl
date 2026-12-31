@@ -7,7 +7,7 @@ setup)
     uv sync --locked --python 3.12
     npm ci --no-audit --no-fund
     npm run build
-    if [ "${2:-}" != "--minimal" ]; then .venv/bin/python -m projects.hand.assets; fi
+    if [ "${2:-}" != "--minimal" ]; then shift; .venv/bin/python -m src.prepare "$@"; fi
     ;;
 assets) shift; exec .venv/bin/python -m projects.hand.assets "$@" ;;
 dashboard)
@@ -19,5 +19,5 @@ dashboard)
 hand) shift; exec .venv/bin/python -m projects.hand.evaluation "$@" ;;
 judge) shift; exec .venv/bin/python -m projects.hand.evaluation.judge "$@" ;;
 index) exec .venv/bin/python -c 'from src.runtime import index;print(len(index()),"sessions")' ;;
-*) echo "usage: ./hl [setup [--minimal]|assets [--docs]|dashboard|hand|judge|index]"; exit 1 ;;
+*) echo "usage: ./hl [setup [--minimal|PROJECT]|assets [--docs]|dashboard|hand|judge|index]"; exit 1 ;;
 esac

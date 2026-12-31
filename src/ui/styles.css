@@ -880,3 +880,38 @@ textarea {
     gap: 0;
   }
 }
+.foot .language {
+  width: 100%;
+  margin-bottom: 5px;
+}
+.artifacts {
+  margin-top: 18px;
+}
+.artifacts .tools {
+  margin: 0 0 12px;
+}
+.artifacts a {
+  color: var(--teal);
+}
+.artifacts pre {
+  max-height: 320px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.artifacts .actions {
+  min-width: 0;
+}
+.sessionRow .badge {
+  white-space: nowrap;
+}
+html[lang="en"] .sessionRow .badge {
+  font-size: 11px;
+}
+html[lang="en"] .sessionRow {
+  grid-template-columns: 38px minmax(0, 1fr) 126px 70px 146px 20px;
+}
+@media (max-width: 980px) {
+  html[lang="en"] .sessionRow {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+}

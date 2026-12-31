@@ -116,6 +116,31 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(media.listing(d))
                 with media.open_video(d, m[2]) as video:
                     return self.send_video(video)
+            if match := re.fullmatch(
+                r"/api/artifacts/([a-zA-Z0-9_-]+)/(\d+)([.]zip)?", path
+            ):
+                from . import artifacts
+                import shutil
+
+                archive = artifacts.archive_path(match[1], int(match[2]))
+                if match[3]:
+                    with archive.open("rb") as stream:
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/zip")
+                        self.send_header(
+                            "Content-Disposition",
+                            f'attachment; filename="{match[1]}-round-{match[2]}.zip"',
+                        )
+                        self.send_header(
+                            "Content-Length", str(os.fstat(stream.fileno()).st_size)
+                        )
+                        self.end_headers()
+                        shutil.copyfileobj(stream, self.wfile)
+                    return
+                idx = parse_qs(target.query).get("file")
+                return self.reply(
+                    artifacts.preview(archive, int(idx[0]) if idx else None)
+                )
             if path == "/api/models":
                 try:
                     return self.reply(lab.models())
