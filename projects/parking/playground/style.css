@@ -194,7 +194,8 @@ canvas {
     padding: 8px;
   }
 }
-[hidden] {
+[hidden],
+.points[hidden] {
   display: none;
 }
 #reset,
@@ -292,4 +293,18 @@ canvas.dragging {
 #note[data-extended="true"] {
   color: #984b06;
   font-weight: 600;
+}
+
+.points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 8px;
+  padding: 0 4px;
+  font-size: 12px;
+  color: #50686e;
+}
+.points b {
+  display: block;
+  color: #006e52;
+  font-size: 14px;
 }

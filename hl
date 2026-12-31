@@ -9,7 +9,6 @@ setup)
     npm run build
     if [ "${2:-}" != "--minimal" ]; then shift; .venv/bin/python -m src.prepare "$@"; fi
     ;;
-assets) shift; exec .venv/bin/python -m research.hand.reproduction.prepare "$@" ;;
 dashboard|--*)
     if [ "${1:-}" = dashboard ]; then shift; fi
     if [ ! -x .venv/bin/python ] || [ ! -f src/dist/app.js ] || [ ! -f src/dist/app.css ]; then
@@ -17,8 +16,7 @@ dashboard|--*)
         exit 1
     fi
     exec .venv/bin/python -m src "$@" ;;
-hand) shift; exec .venv/bin/python -m research.hand.legacy "$@" ;;
 judge) shift; exec .venv/bin/python -m projects.hand.evaluation.judge "$@" ;;
 index) exec .venv/bin/python -c 'from src.runtime import index;print(len(index()),"sessions")' ;;
-*) echo "usage: ./hl [setup [--minimal|PROJECT]|assets [--docs]|dashboard|hand|judge|index]"; exit 1 ;;
+*) echo "usage: ./hl [setup [--minimal|PROJECT]|dashboard|judge|index]"; exit 1 ;;
 esac

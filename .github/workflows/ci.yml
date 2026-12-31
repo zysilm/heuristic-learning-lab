@@ -54,8 +54,7 @@ jobs:
           uv run --no-sync python -B -m unittest discover -s tests
           uv run --no-sync python -B -m unittest discover -s projects/parking/tests
           uv run --no-sync python -B -m unittest projects.hand.tests.test_environment projects.hand.tests.test_gallery projects.hand.playground.test_playground
-      - name: Check macOS sandbox
-        if: runner.os == 'macOS'
+      - name: Check policy execution
         run: uv run --no-sync python -B -m unittest projects.hand.tests.test_judge
       - name: Save tested distributions
         if: runner.os == 'macOS'

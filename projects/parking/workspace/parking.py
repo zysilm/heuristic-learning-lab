@@ -9,10 +9,12 @@ import tempfile
 from pathlib import Path
 from math import sin, cos, tan, pi
 
-DT, LIMIT = .1, 450
+DT, LIMIT = .1, 1800  # Runaway guard. Time is scored from the first step.
 STEER, RATE = math.radians(35), math.radians(45)
 WB, OFFSET, HALF, WIDTH = 2.7, 1.35, 2.3, .92
 TARGET_GAP = 0.30  # Soft preference in metres, never a collision threshold.
+MAX_HEADING, MAX_CURB = math.radians(3), .30
+SCORE_VERSION = 2
 
 
 def scenario(seed):
@@ -99,10 +101,13 @@ def swept(p, distance, d, cars):
     return swept(p,distance/2,d,cars) and swept(mid,distance/2,d,cars)
 
 
-def parked(p,length):
-    X,Y,c,s,a,b = bounds(p)
-    return (a <= X <= length-a and b <= Y <= 2.5-b
-            and abs(p[2]) <= pi/36 and p[3] == 0)
+def parked(p, length):
+    if p[3] != 0 or abs(p[2]) > MAX_HEADING + 1e-12:
+        return False
+    X, Y, c, s, a, b = bounds(p)
+    # Both ends of the curb-side sill must be near the curb.
+    return (a <= X <= length-a and b < Y <= 2.5-b
+            and Y - WIDTH*c + HALF*abs(s) <= MAX_CURB + 1e-12)
 
 
 class Env:
@@ -118,7 +123,7 @@ class Env:
         self.cars = geometry(L)
         self.state = (L+x,y,h,0.,0.)
         self.steps = self.hold = self.shifts = self.direction = 0
-        self.effort = 0.
+        self.variation = self.accel = self.steer_rate = 0.
         self.min_gap_m, self.start_outer_m = body_metrics(self.state, self.cars)
         self.peak_outer_m = self.start_outer_m
         self.close_cost_s = 0.
@@ -127,9 +132,31 @@ class Env:
 
     def quality(self):
         extra = self.peak_outer_m - self.start_outer_m
-        return dict(min_gap_m=self.min_gap_m, peak_outer_m=self.peak_outer_m,
-                    extra_width_m=extra, close_cost_s=self.close_cost_s,
-                    maneuver_cost=self.close_cost_s + extra)
+        X, Y, c, s, a, b = bounds(self.state)
+        curb = Y - WIDTH*c
+        front, rear = curb + HALF*s, curb - HALF*s
+        center = abs(X - self.length/2)
+        seconds = self.steps * DT
+        # Include the return to rest, even for steering on the last tick.
+        variation = self.variation + abs(self.accel)/3 + abs(self.steer_rate)/RATE
+        points = {}
+        if self.status == 'success':
+            lateral = max(abs(front-.18), abs(rear-.18))
+            points = dict(
+                changes=25 * 2**(-self.shifts/4),
+                time=20 * 2**(-seconds/20),
+                clearance=10 * min(1., self.min_gap_m/TARGET_GAP)
+                          + 10 * 2**(-self.close_cost_s/.5),
+                width=15 * 2**(-extra/.5),
+                placement=6 * max(0., 1-lateral/.18)
+                          + 4 * max(0., 1-center/(self.length/2-a)),
+                smoothness=10 * 2**(-variation/12),
+            )
+        return dict(score_version=SCORE_VERSION, score=sum(points.values()), points=points,
+                    time_s=seconds, min_gap_m=self.min_gap_m, peak_outer_m=self.peak_outer_m,
+                    extra_width_m=extra, close_cost_s=self.close_cost_s, variation=variation,
+                    front_curb_m=front, rear_curb_m=rear, center_error_m=center,
+                    heading_error_deg=abs(math.degrees(self.state[2])))
 
     def observe(self):
         return dict(state=self.state, cars=self.cars, slot=(0.,0.,self.length,2.5),
@@ -153,7 +180,9 @@ class Env:
             w = 0.
         distance = DT*(v+w)/2
         self.steps += 1
-        self.effort += ((w-v)/(.1*3))**2 + ((d-d0)/(.1*RATE))**2
+        accel, rate = (w-v)/DT, (d-d0)/DT
+        self.variation += abs(accel-self.accel)/3 + abs(rate-self.steer_rate)/RATE
+        self.accel, self.steer_rate = accel, rate
         if w:
             sign = 1 if w>0 else -1
             self.shifts += int(self.direction == -sign)
@@ -188,40 +217,48 @@ def episode(controller,seed,trace=None):
         e.step(action)
         if trace and e.status!='invalid':
             frames.append(e.state)
+    quality = e.quality()
     if trace:
         path = Path(trace)
         path.parent.mkdir(parents=True,exist_ok=True)
         with tempfile.NamedTemporaryFile('w',dir=path.parent,delete=False) as f:
-            json.dump(dict(length=e.length,frames=frames,status=e.status),f)
+            json.dump(dict(length=e.length,frames=frames,status=e.status,quality=quality),f)
         os.replace(f.name,path)
     return dict(seed=seed,status=e.status,steps=e.steps,shifts=e.shifts,
-                effort=e.effort/max(1,e.steps),end=e.state, **e.quality())
+                end=e.state, **quality)
 
 
 def summary(rows):
+    if not rows or any(r.get('score_version') != SCORE_VERSION for r in rows):
+        raise ValueError('Expected a nonempty batch of version 2 trials')
     wins = [r for r in rows if r['status']=='success']
     n,k = len(rows),len(wins)
     p,z = k/n,1.96
     center = (p+z*z/(2*n))/(1+z*z/n)
     radius = z*math.sqrt((p*(1-p)+z*z/(4*n))/n)/(1+z*z/n)
-    return dict(n=n,wins=k,rate=p,wilson95=[max(0,center-radius),min(1,center+radius)],
+    points = {name: math.fsum(r['points'][name] for r in wins) / n
+              for name in ('changes', 'time', 'clearance', 'width', 'placement', 'smoothness')}
+    return dict(score_version=SCORE_VERSION, score=statistics.mean(r['score'] for r in rows),
+                points=points,n=n,wins=k,rate=p,wilson95=[max(0,center-radius),min(1,center+radius)],
                 outcomes={s:sum(r['status']==s for r in rows) for s in sorted({r['status'] for r in rows})},
                 **{key:statistics.mean(r[key] for r in wins) if k else None
                    for key in ('min_gap_m','peak_outer_m','extra_width_m',
-                               'close_cost_s','maneuver_cost','effort','shifts','steps')})
+                               'close_cost_s','variation','shifts','steps','time_s',
+                               'front_curb_m','rear_curb_m','center_error_m','heading_error_deg')})
 
 
 def best_candidates(results):
     """Return all tied winners from summaries with byte counts on a common batch."""
-    if not results or len({r['n'] for r in results}) != 1:
-        raise ValueError('Expected results from the same nonempty batch')
+    if (not results or len({r['n'] for r in results}) != 1
+            or any(r.get('score_version') != SCORE_VERSION for r in results)):
+        raise ValueError('Expected version 2 results from the same nonempty batch')
     top = max(r['wins'] for r in results)
     if not top:
         return []
     eligible = [r for r in results if r['wins'] and
                 200 * (top - r['wins']) <= r['n']]
     def key(r):
-        return r['maneuver_cost'], r['effort'], r['shifts'], r['bytes']
+        return -r['score'], r['bytes']
     best = min(map(key, eligible))
     return [r for r in eligible if key(r) == best]
 

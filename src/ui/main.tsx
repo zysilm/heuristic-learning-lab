@@ -341,8 +341,8 @@ function Playground({ s, versions }: { s: Row; versions: string[] }) {
           <h2>{tr("Submission ready to try", "成果已就绪")}</h2>
           <p>
             {tr(
-              "This opens project code on your Mac with a separate copy of the session’s initial workspace. Only open projects you trust.",
-              "将在 Mac 上运行项目代码，使用会话初始环境的独立副本。请仅打开你信任的项目。",
+              "Project code and policies run with your local permissions. Only run code you trust. Playground uses a copy of the session’s initial workspace.",
+              "项目代码和策略会以你的本机权限运行。请仅运行你信任的代码。交互试验台使用会话初始环境的副本。",
             )}
           </p>
           <button className="primary" onClick={() => trust(true)}>

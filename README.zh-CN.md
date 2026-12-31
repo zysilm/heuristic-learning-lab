@@ -39,7 +39,7 @@
 
 ## 快速开始
 
-安装 [uv](https://docs.astral.sh/uv/)、curl 和 [FFmpeg](https://ffmpeg.org/)。开始研究前，先登录 [Codex CLI](https://developers.openai.com/codex/cli/)。内置策略沙箱需要 macOS。Linux 和 Windows 的网页与模拟器支持仍在测试中。
+安装 [uv](https://docs.astral.sh/uv/)、curl 和 [FFmpeg](https://ffmpeg.org/)。开始研究前，先登录 [Codex CLI](https://developers.openai.com/codex/cli/)。策略以你的本机权限运行，请仅运行可信代码。Linux 和 Windows 的网页与模拟器支持仍在测试中。
 
 ### 使用安装包
 

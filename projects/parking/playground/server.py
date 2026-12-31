@@ -3,6 +3,7 @@
 import hashlib
 import json
 import math
+import os
 import subprocess
 import sys
 import tempfile
@@ -28,8 +29,6 @@ def scenario(seed):
 
 
 def run(params):
-    if sys.platform != "darwin":
-        raise ValueError("Sandboxed controller execution requires macOS.")
     pose = params["pose"]
     limits = [(5.6, 7.6), (-8, 12), (2.95, 12), (-90, 90)]
     if (
@@ -48,18 +47,28 @@ def run(params):
     source = next((s for row, s in submissions() if row == params["policy"]), None)
     if source is None:
         raise ValueError("Submission unavailable. Refresh the page.")
-    with tempfile.TemporaryFile() as output:
-        subprocess.run(
-            [sys.executable, "-IB", str(HERE / "trial.py")],
-            input=json.dumps([pose, source.decode()]).encode(),
-            stdout=output,
-            stderr=subprocess.DEVNULL,
-            timeout=5,
-            check=True,
-            env={},
-        )
+    env = {k: os.environ[k] for k in ("SYSTEMROOT", "TEMP", "TMP") if k in os.environ}
+    with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-IB", str(HERE / "trial.py")],
+                input=json.dumps([pose, source.decode()]).encode(),
+                stdout=output,
+                stderr=errors,
+                timeout=5,
+                env=env,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError("Parking trial exceeded 5 seconds.") from exc
+        if proc.returncode:
+            errors.seek(max(0, errors.tell() - 512))
+            lines = errors.read(512).decode(errors="replace").strip().splitlines()
+            detail = lines[-1] if lines else f"exit {proc.returncode}"
+            raise ValueError(f"Parking trial failed: {detail}")
+        if output.tell() > 1024 * 1024:
+            raise ValueError("Parking trial output exceeded 1 MiB.")
         output.seek(0)
-        return json.loads(output.read(256 * 1024))
+        return json.loads(output.read(1024 * 1024))
 
 
 def application(environ, start_response):
@@ -67,7 +76,10 @@ def application(environ, start_response):
     status = "200 OK"
     try:
         if endpoint == ("GET", "/policies"):
-            data = [row for row, _ in submissions()]
+            data = {
+                "policies": [row for row, _ in submissions()],
+                "version": getattr(parking, "SCORE_VERSION", 1),
+            }
         elif endpoint == ("POST", "/scene"):
             data = scenario(json.loads(environ["wsgi.input"].read(2049))["seed"])
         elif endpoint == ("POST", "/run"):

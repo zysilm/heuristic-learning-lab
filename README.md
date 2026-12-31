@@ -39,7 +39,7 @@ Playground trials use a separate copy of the session environment. They do not co
 
 ## Quick start
 
-Install [uv](https://docs.astral.sh/uv/), curl and [FFmpeg](https://ffmpeg.org/). Sign in to the [Codex CLI](https://developers.openai.com/codex/cli/) for research. The dashboard and simulators run locally. The built-in policy sandboxes require macOS. Linux and Windows support is experimental.
+Install [uv](https://docs.astral.sh/uv/), curl and [FFmpeg](https://ffmpeg.org/). Sign in to the [Codex CLI](https://developers.openai.com/codex/cli/) for research. The dashboard and simulators run locally. Policies run with your local permissions. Only run code you trust. Linux and Windows support is experimental.
 
 ### From a wheel
 

@@ -14,15 +14,16 @@ def render(work,out):
         return
     try:
         with path.open('rb') as f:
-            data = json.loads(f.read(131072))
+            data = json.loads(f.read(1024 * 1024))
         L,frames,status = data['length'],data['frames'],data['status']
-        if not (5.6<=L<=7.6 and isinstance(frames,list) and 1<=len(frames)<=451
+        if not (5.6<=L<=7.6 and isinstance(frames,list) and 1<=len(frames)<=1801
                 and status in ('success','timeout','collision','invalid','error','running')
                 and all(isinstance(p,list) and len(p)==5 and
-                        all(type(k) in (float,int) and -160<k<160 for k in p) for p in frames)):
+                        all(type(k) in (float,int) and -600<k<600 for k in p) for p in frames)):
             return
     except (OSError,ValueError,TypeError,KeyError,RecursionError):
         return
+    quality = data.get('quality')
     out.mkdir(parents=True,exist_ok=True)
     target = out/'parking.mp4'
     font = ImageFont.load_default(size=20)
@@ -73,6 +74,14 @@ def render(work,out):
                 label = status.upper() if i==len(frames)-1 else 'REPLAY'
                 pen.text((20,18),f'{label}     {i/10:04.1f} s      {v:+.2f} m/s      STEER {math.degrees(d):+.1f} deg',
                          font=font,fill='#f8fafc')
+                if isinstance(quality, dict) and quality.get('score_version') == 2:
+                    c, s = math.cos(h), math.sin(h)
+                    front, rear = y+3.65*s-.92*c, y-.95*s-.92*c
+                    pen.text((380,502),f'Curb gap F / R   {front:.2f} / {rear:.2f} m',
+                             font=font,fill='white')
+                    score = quality.get('score')
+                    if i == len(frames)-1 and type(score) in (float,int) and 0<=score<=100:
+                        pen.text((750,18),f'{score:.1f} / 100',font=font,fill='#5eead4')
                 proc.stdin.write(im.tobytes())
             proc.stdin.close()
             if proc.wait():

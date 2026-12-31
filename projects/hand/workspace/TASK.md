@@ -43,7 +43,7 @@ Use ground truth only for development analysis. The submitted policy may see onl
 
 ## Submission
 
-Freeze one self-contained Python file at `freeze/nominal/policy.py`. Prefer the highest full-minute success rate, then minimize file size. Compression is allowed. Count all bytes including embedded runtime data. Use built-ins and NumPy. For embedded data, the sandbox also preloads `base64`, `bz2`, `gzip`, `lzma`, `struct` and `zlib`. The macOS judge loads the file in isolation for each drop with no filesystem or network access. Return finite targets through either entry point.
+Freeze one self-contained Python file at `freeze/nominal/policy.py`. Prefer the highest full-minute success rate, then minimize file size. Compression is allowed. Count all bytes including embedded runtime data. Use only the Python standard library and NumPy. The judge starts a fresh process for each drop. Do not access files, networks or other processes. Return finite targets through either entry point.
 
 - `plan(eye)` takes a float32 NumPy array of shape (1, 6) and returns targets convertible to float32 of shape (1, 3000, 22).
 - `play(eye)` takes a list of six numbers and returns an intro and a nonempty repeating loop. Each tick contains 22 angles. The judge plays the intro once and repeats the loop to fill 3,000 ticks.

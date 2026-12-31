@@ -54,29 +54,38 @@ The rigid car measures 4.6 by 1.84 m with a 2.7 m wheelbase and 0.95 m overhangs
 
 The simulator checks the full body along each arc. Touching a car or curb produces `collision` even if the final pose would qualify. Recursive checks bound corner displacement against separating-axis gaps. Unresolved intervals with a displacement bound below 0.00001 m count as collisions. A collision frame shows the predicted end of that step. Crossing painted lines is allowed.
 
-For `success`, the entire body must be inside the slot, the absolute heading at most 5° and speed exactly zero at five consecutive step ends. Failure to succeed by step 450 yields `timeout`. Invalid commands yield `invalid`. Exceptions and independent evaluation timeouts yield `error`. Count all failures in the denominator.
+### Parking conditions
 
-### Driving quality
+To succeed, meet all of these conditions at five consecutive step ends (0.5 s).
 
-Any contact ends the episode immediately. No quality score can turn a collision into a success. The following measures apply to the whole maneuver, including the final hold. Neither a gap below 0.30 m nor extra road width alone causes failure.
+- The whole body is inside the slot and the vehicle is stationary (zero speed).
+- It faces forward within 3° of parallel.
+- The front and rear corners on the curb side of the body are each at most 0.30 m from the curb. Touching the curb is always a collision. Distances use the rectangular body, without tire or mirror geometry.
 
-- `min_gap_m` is the smallest Euclidean distance between the moving body and either parked vehicle. It excludes the curb. Measure between rectangles, including corners, at the initial pose and at the midpoint and end of every collision-free step.
-- `peak_outer_m` is the greatest distance from the curb to any point of the body at the same samples. `extra_width_m` is that peak minus the initial outer edge. This counts front and rear swing and avoids charging for the assigned starting pose.
-- `close_cost_s` sums `0.1 × max(0, 1 − gap / 0.30)²` using each step's midpoint gap in meters. Shorter and less severe close approaches cost less. Waiting at a safe distance cannot dilute earlier penalties.
-- `maneuver_cost` is `close_cost_s / 1 s + extra_width_m / 1 m`. For example, spending one second at 0.15 m clearance costs as much as an extra 0.25 m of outward swing. These weights are simulation preferences. The 0.05 s sampling interval for body extrema does not replace continuous swept collision checks.
+The first qualifying hold ends the trial. Parking time includes all motion, pauses and the final hold. Every additional step costs time. There is no prescribed finish time. A runaway guard stops unfinished simulations at 1,800 steps (180 simulated seconds) with `timeout`. Invalid commands yield `invalid`. Controller exceptions and independent evaluation process timeouts yield `error`. All unsuccessful trials earn zero points.
 
-The per-episode quality fields cover completed collision-free steps. Only successful episodes contribute to the quality means in the batch summary. Report the full outcome counts alongside them.
+### Driving score (version 2)
+
+Each success earns up to 100 points. Sum the following six components without rounding. The notation `2^x` means exponentiation. The constants set tradeoffs for this simulator.
+
+| Component | Points | Measurement |
+|---|---|---|
+| Changes | 25 × 2^(−N/4) | N sign changes of nonzero speed. Ignore stops and the initial start. |
+| Time | 20 × 2^(−T/20) | T simulated seconds since reset, including the hold. |
+| Clearance | 10 × min(1, G/0.30) + 10 × 2^(−C/0.5) | G minimum parked-car gap in metres. C exposure to gaps below 0.30 m in seconds. |
+| Width | 15 × 2^(−W/0.50) | W additional road width in metres beyond the initial outer edge. |
+| Placement | 6 × max(0, 1−E/0.18) + 4 × max(0, 1−D/H) | E worst absolute deviation of the two final curb distances from 0.18 m. D absolute longitudinal displacement of the body center from the slot center. H half the slot length minus half the final projected body length along x. |
+| Smoothness | 10 × 2^(−V/12) | V cumulative variation of actual acceleration and steering rate. |
+
+For G use the Euclidean gap between the body rectangle and the closer parked rectangle, excluding the curb. For W track the greatest y of any body corner and subtract the initial maximum. Sample both at reset and at the midpoint and end of every collision-free arc. C sums `0.1 × max(0, 1 − gap / 0.30)²` using each step's midpoint gap in metres. G includes the assigned start. These samples supplement the swept collision check.
+
+At each step compute actual signed acceleration A = Δspeed / 0.1 and actual steering rate R = Δsteering / 0.1. V sums `|ΔA| / 3 + |ΔR| / radians(45)` between consecutive samples, with zero A and R before and after the trajectory. Waiting cannot dilute accumulated variation. For example, 20 s earns 10 time points and 40 s earns 5, even when both trials use identical controls apart from an initial pause.
 
 ### Candidate selection
 
-Compare frozen candidates on the same fresh scenarios. First maximize success rate. Keep only candidates with at least one success and within 0.5 percentage points of the best rate. If nobody succeeds, there is no winner. Among eligible candidates, minimize the following values in order. Exact ties remain tied.
+Compare frozen candidates on the same fresh scenarios. First maximize success rate. Only consider candidates with at least one success and within 0.5 percentage points of the top rate. Among these, maximize mean score across **all** attempts, including zeros for failures. Break exact ties by fewer bytes in `policy.py`, including all specialized code, data and decoding logic. Keep remaining ties.
 
-1. Mean `maneuver_cost` over successes.
-2. Mean `effort` over successes. Each episode averages `(Δv/0.3)² + (Δd/radians(4.5))²` over steps.
-3. Mean `shifts` over successes. Count sign changes in nonzero speeds, excluding the initial start.
-4. Raw byte count of `policy.py`, including all specialized code, data, parameters and decompression logic.
-
-Use `best_candidates(results)` from `parking.py` with a list of batch summaries, each extended with its submission size under `bytes`. Without successes, behavioral means appear as JSON null. Mean successful `steps` is diagnostic only. `wilson95` gives the Wilson 95% interval. Freeze before final validation, use unseen seeds, retain failures and draw fresh samples after tuning. Keep reports outside the submission directory.
+Use `best_candidates(results)` with a list of batch summaries, each extended with its submission size under `bytes`. Each episode reports `score` and the breakdown under `points` (empty for failures). Batch summaries include the mean score and mean points per component across all attempts, full outcome counts and the Wilson 95% interval. Physical measurements in the summary are means over successes, or null if none succeed. Retain all outcomes, report the test seeds, and use fresh validation samples after tuning. Keep reports outside the submission directory.
 
 ## Constraints
 

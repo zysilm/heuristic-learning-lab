@@ -1,15 +1,11 @@
 """One drop-in policy and a fresh copy of the development simulator per trial."""
 
-import ctypes
 import json
 import math
-import resource
 import sys
 from pathlib import Path
 
-# The retired standalone runner used "/" as its working directory.
-root = Path(__file__).resolve().parents[1] if Path.cwd() == Path("/") else Path.cwd()
-sys.path.insert(0, str(root / "workspace"))
+sys.path.insert(0, str(Path.cwd() / "workspace"))
 import parking
 
 
@@ -17,13 +13,12 @@ def main():
     (length, offset, y, degrees), source = json.load(sys.stdin)
     env = parking.Env()
     env.reset_pose(length, offset, y, math.radians(degrees))
-    resource.setrlimit(resource.RLIMIT_CPU, (3, 4))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (256 * 1024, 256 * 1024))
-    sandbox = ctypes.CDLL("/usr/lib/libsandbox.dylib")
-    if sandbox.sandbox_init(b"(version 1)(deny default)(allow sysctl-read)", 0, None):
-        raise SystemExit(90)
+    if sys.platform != "win32":
+        import resource
+        resource.setrlimit(resource.RLIMIT_CPU, (3, 4))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (1024 * 1024, 1024 * 1024))
     scope = {"__name__": "policy"}
-    exec(compile(source, "policy.py", "exec"), scope)  # noqa: S102 - user-approved code in a restricted child
+    exec(compile(source, "policy.py", "exec"), scope)  # noqa: S102 - trusted submission in a child process
     frames = [[*env.state, env.shifts, env.hold]]
     while env.status == "running":
         env.step(scope["act"](env.observe()))

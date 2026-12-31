@@ -37,8 +37,7 @@
           <small id="note">Position refers to the rear axle center.</small>
           <button id="run" disabled>Run parking trial</button
           ><small
-            >Only run trusted Python code. Each trial runs in a separate macOS
-            sandbox.</small
+            >Only run trusted policies. Python runs with your local permissions.</small
           >
         </section>
         <div>
@@ -62,6 +61,7 @@
             <button id="edit" hidden>Edit start</button>
           </div>
           <small id="quality" hidden></small>
+          <div class="points" id="points" hidden></div>
           <section class="bar">
             <button id="play" disabled>Play</button
             ><input
@@ -75,9 +75,9 @@
             /><output id="clock">0.0 s</output
             ><select id="speed" aria-label="Playback speed">
               <option>0.5×</option>
-              <option>1×</option>
+              <option selected>1×</option>
               <option>2×</option>
-              <option selected>4×</option>
+              <option>4×</option>
               <option>8×</option>
             </select>
           </section>
@@ -88,11 +88,7 @@
             <div>Shifts<b id="shifts"></b></div>
             <div>Hold<b id="hold"></b></div>
           </section>
-          <p>
-            Stop fully inside the green area, facing forward within 5° for 0.5
-            s. Any contact immediately fails the trial. Finish within 45 s. Aim
-            for a 30 cm gap to parked cars and minimize outward swing.
-          </p>
+          <p id="rules"></p>
         </div>
       </div>
     </main>

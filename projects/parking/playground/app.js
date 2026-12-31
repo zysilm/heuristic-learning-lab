@@ -105,7 +105,7 @@ function preview() {
   $("result").textContent =
     "Drag the car or use the sliders. Reset restores the loaded scene.";
   $("edit").hidden = true;
-  $("quality").hidden = true;
+  $("quality").hidden = $("points").hidden = true;
   canvas.classList.add("editable");
   $("error").hidden = true;
   sliders[2].slider.min = min;
@@ -327,15 +327,39 @@ $("run").onclick = async () => {
       " s · Direction changes: " +
       frames.at(-1)[5];
     const q = result.quality;
-    $("quality").hidden = status !== "success";
-    if (status === "success") {
-      $("quality").textContent = [
-        "Closest car gap " + q.min_gap_m.toFixed(3) + " m",
-        "Peak road width " + q.peak_outer_m.toFixed(2) + " m",
-        "Extra width " + q.extra_width_m.toFixed(2) + " m",
-        "Maneuver cost " + q.maneuver_cost.toFixed(3) + " (lower is better)",
-      ].join(" · ");
+    const metrics = [
+      "Closest car gap " + q.min_gap_m.toFixed(3) + " m",
+      "Peak road width " + q.peak_outer_m.toFixed(2) + " m",
+      "Extra width " + q.extra_width_m.toFixed(2) + " m",
+    ];
+    $("points").hidden = true;
+    if (q.score_version === 2) {
+      $("result").textContent += " · " + q.score.toFixed(1) + " / 100";
+      metrics.push(
+        "Final curb gap (front / rear) " +
+          (100 * q.front_curb_m).toFixed(1) + " / " +
+          (100 * q.rear_curb_m).toFixed(1) + " cm",
+        "Center offset " + q.center_error_m.toFixed(2) + " m",
+        "Final heading error " + q.heading_error_deg.toFixed(1) + "°",
+      );
+      if (status === "success") {
+        $("points").replaceChildren();
+        for (const [name, max] of Object.entries({
+          Changes: 25, Time: 20, Clearance: 20, Width: 15, Placement: 10, Smoothness: 10,
+        })) {
+          const item = document.createElement("div");
+          const value = document.createElement("b");
+          value.textContent = q.points[name.toLowerCase()].toFixed(1) + " / " + max;
+          item.append(name, value);
+          $("points").append(item);
+        }
+        $("points").hidden = false;
+      }
+    } else {
+      metrics.push("Maneuver cost " + q.maneuver_cost.toFixed(3) + " (lower is better)");
     }
+    $("quality").hidden = false;
+    $("quality").textContent = metrics.join(" · ");
     $("edit").hidden = false;
     i = 0;
     $("seek").max = frames.length - 1;
@@ -368,7 +392,11 @@ $("seek").oninput = () => {
   draw();
 };
 async function init() {
-  [policy] = await api("./policies");
+  const { policies, version } = await api("./policies");
+  [policy] = policies;
+  $("rules").textContent = version === 2
+    ? "Stop fully inside for 0.5 s, facing forward within 3°. Both curb-side corners must be within 30 cm of the curb. Any contact fails. Aim for 30 cm between cars, aligned at 18 cm from the curb. Minimize time, direction changes and outward swing."
+    : "Original rules · Stop fully inside for 0.5 s, facing forward within 5°. Any contact fails. Finish within 45 s. Aim for a 30 cm gap to parked cars and minimize outward swing.";
   $("policy").textContent = policy
     ? "Saved policy · policy.py"
     : "No saved policy";

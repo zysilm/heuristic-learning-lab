@@ -6,7 +6,7 @@
 
 ## 可选安装
 
-可用 `./hl setup --minimal` 跳过项目安装。之后运行 `./hl setup hand` 即可准备灵巧手模型。复核论文和历史实验另见[研究档案](../research/hand/README.md)。
+可用 `./hl setup --minimal` 跳过项目安装。之后运行 `./hl setup hand` 即可准备灵巧手模型。
 
 Git 只保存可复用的项目和软件。data/ 下的会话、数据库、录屏和报告，以及本机 Codex 对话均不随仓库迁移。请单独备份需要保留的记录。
 
@@ -59,13 +59,12 @@ Git 只保存可复用的项目和软件。data/ 下的会话、数据库、录�
 
 研究 Agent 无需导入展示 SDK、编写视频脚本或输出特定格式的指标。回放不依赖 UI Agent。有渲染器的会话可用工作目录下的 .hl-preview/ 暂存样本，轮次结束后由平台移入该轮的 samples/。灵巧手示例参见[项目说明](../projects/hand/README.md)。
 
-data/hl_lab.db 是通用会话索引，./hl index 可重建。灵巧手原评测数据库独立存于 data/hand/research/，不由该命令重建。具体命令见[历史实验](../research/hand/README.md)。
+`data/hl_lab.db` 保存会话索引，可通过 `./hl index` 重建。
 
 ## 检查
 
     .venv/bin/python -B -m unittest discover -s tests
     .venv/bin/python -B -m unittest discover -s projects/hand/tests
-    .venv/bin/python -B -m unittest research.hand.legacy.test_lab research.hand.reproduction.test_parity
 
 ## 研究与界面隔离
 
@@ -81,4 +80,4 @@ data/hl_lab.db 是通用会话索引，./hl index 可重建。灵巧手原评测
 
 页面运行在只允许脚本的沙盒 iframe 中。资源和请求用相对地址，静态页面可读取 `./workspace/` 和 `./submission/` 下的数据。需要模拟等动态操作时，提供 `playground/server.py` 中的标准 WSGI 函数 `application(environ, start_response)`。例如 `fetch("./scene")` 对应 `PATH_INFO` 为 `/scene`。每次请求在临时目录中启动独立 Python 进程，接口由项目自行设计。无需指定项目编号、端口、环境变量或会话路径。
 
-请先审查项目代码再确认信任。Python 项目程序具有本地用户权限，浏览器沙盒不限制 Python 进程。页面加载时不得运行提交，仅在用户明确操作后隔离执行可信提交。
+请先审查项目代码再确认信任。Python 项目程序具有本地用户权限，浏览器沙盒不限制 Python 进程。页面加载时不得运行提交，仅在用户明确操作后通过子进程执行可信提交，设置超时并校验输出。

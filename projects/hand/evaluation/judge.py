@@ -23,18 +23,14 @@ PRIVATE = ROOT / "data/hand/private"
 STEPS = 3000
 SHAPE = (STEPS, 22)
 
-# Python startup and import happen before this process sees any policy bytes.
-# Seatbelt is the same OS sandbox used by sandbox-exec. Deny by default.
+# Only run reviewed policies. A subprocess does not restrict filesystem access.
 CHILD = r"""
-import ctypes, sys, resource
-# Compact policies decode embedded arrays after filesystem access is denied.
-import base64, bz2, gzip, lzma, struct, zlib
+import sys
 import numpy as np
-resource.setrlimit(resource.RLIMIT_CPU, (8,9))
-resource.setrlimit(resource.RLIMIT_FSIZE, (264000,264000))
-sandbox = ctypes.CDLL('/usr/lib/libsandbox.dylib')
-if sandbox.sandbox_init(b'(version 1)(deny default)(allow sysctl-read)',0,None):
-    raise SystemExit(90)
+if sys.platform != "win32":
+    import resource
+    resource.setrlimit(resource.RLIMIT_CPU, (8,9))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (264000,264000))
 eye=np.frombuffer(sys.stdin.buffer.read(24),dtype='<f4').copy()
 source=sys.stdin.buffer.read()
 scope={'__name__':'policy'}
@@ -53,14 +49,17 @@ sys.stdout.buffer.write(result.tobytes())
 
 
 def generate(source, eye):
-    if sys.platform != "darwin":
-        raise RuntimeError("Sandboxed controller execution requires macOS.")
-    # No pickle, shared paths, user environment or sibling observations.
-    with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
+    env = {k: os.environ[k] for k in ("SYSTEMROOT", "TEMP", "TMP") if k in os.environ}
+    env.update(OPENBLAS_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1")
+    with (
+        tempfile.TemporaryDirectory() as work,
+        tempfile.TemporaryFile() as output,
+        tempfile.TemporaryFile() as errors,
+    ):
         run = subprocess.run(
             [sys.executable, "-IBc", CHILD],
-            cwd="/",
-            env={"OPENBLAS_NUM_THREADS": "1", "VECLIB_MAXIMUM_THREADS": "1"},
+            cwd=work,
+            env=env,
             input=np.asarray(eye, dtype="<f4").tobytes() + source,
             stdout=output,
             stderr=errors,
@@ -70,10 +69,10 @@ def generate(source, eye):
             message = f"policy generation failed (exit {run.returncode})"
             # Report missing imports without forwarding arbitrary policy stderr.
             errors.seek(max(0, errors.tell() - 512))
-            last = errors.read(512).rstrip().split(b"\n")[-1]
+            last = errors.read(512).rstrip().split(b"\n")[-1].strip()
             missing = re.fullmatch(rb"ModuleNotFoundError: No module named '([\w.]+)'", last)
             if missing:
-                message += f" — module '{missing[1].decode('ascii')}' unavailable in sandbox"
+                message += f" — module '{missing[1].decode('ascii')}' unavailable"
             raise RuntimeError(message)
         output.seek(0)
         data = output.read(264001)

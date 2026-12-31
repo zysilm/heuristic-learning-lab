@@ -19,16 +19,19 @@ def play(e): return [], [[value] * 22]
 """
                 np.testing.assert_array_equal(j.generate(source.encode(), np.zeros(6)), 7)
 
+    def test_standard_library_import(self):
+        source = b"from fractions import Fraction\ndef play(e):return [],[[float(Fraction(1,2))]*22]"
+        np.testing.assert_array_equal(j.generate(source, np.zeros(6)), 0.5)
+
     def test_missing_import(self):
         with self.assertRaisesRegex(RuntimeError, "module 'missing_policy_module' unavailable"):
             j.generate(b"import missing_policy_module", np.zeros(6))
 
-    def test_isolation(self):
+    def test_action_validation(self):
         for source in [
             b"def play(e):return [],[]",
             b"def play(e):return [],[[0]*20]",
             b"def plan(e):return [[0]]",
-            b"open('/etc/hosts');play=lambda e:([],[[0]*22])",
             b"def play(e):return [],[[float('nan')]*22]",
         ]:
             with self.assertRaises((ValueError, RuntimeError)):

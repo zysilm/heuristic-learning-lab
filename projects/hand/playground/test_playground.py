@@ -23,7 +23,6 @@ class PlaygroundTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate({"seed": 42, "pose": [-100, 0, 900, 0, 0]})
 
-    @unittest.skipUnless(sys.platform == "darwin", "macOS policy sandbox")
     def test_saved_drop(self):
         policy = (HERE.parent / "examples/rest.py").read_bytes()
         params = {
