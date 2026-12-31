@@ -1,13 +1,11 @@
 """Run only inside an isolated offline evaluation environment."""
 import argparse
 import json
-import os
 from pathlib import Path
 import random
-import select
+import threading
 import subprocess
 import sys
-import time
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'workspace'))
 from parking import episode, summary
@@ -32,24 +30,22 @@ for line in sys.stdin:
 def evaluate(path,seed):
     with subprocess.Popen([sys.executable,'-I','-B','-c',WORKER,str(path)],
                           stdin=subprocess.PIPE,stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL,bufsize=0) as proc:
-        deadline = time.monotonic()+5
+                          stderr=subprocess.DEVNULL) as proc:
+        # Windows select() cannot wait on anonymous pipes. A single deadline
+        # covers the complete episode, including blocked reads and writes.
+        timer = threading.Timer(5, proc.kill)
+        timer.start()
         def ask(obs):
             proc.stdin.write((json.dumps(obs)+'\n').encode())
-            data = b''
-            while not data.endswith(b'\n'):
-                if len(data)>256 or not select.select([proc.stdout],[],[],max(0,deadline-time.monotonic()))[0]:
-                    raise TimeoutError
-                chunk = os.read(proc.stdout.fileno(),257)
-                if not chunk:
-                    raise EOFError
-                data += chunk
-            if len(data)>256:
+            proc.stdin.flush()
+            data = proc.stdout.readline(257)
+            if not data.endswith(b'\n') or len(data)>256:
                 raise ValueError
             return json.loads(data)
         try:
             return episode(ask,seed)
         finally:
+            timer.cancel()
             proc.kill()
 
 

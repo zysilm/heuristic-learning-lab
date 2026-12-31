@@ -130,25 +130,22 @@ class Interfaces(unittest.TestCase):
             req(one, "GET", "")
         self.assertEqual(req(two, "GET", "workspace/value")[2], b"b")
 
-    def test_legacy_and_preview(self):
+    def test_only_completed_submissions(self):
         self.fixture()
         d = lab.folder("b")
-        for path in d.glob("turns/*/artifact.zip"):
-            path.unlink()
-        self.assertEqual(playgrounds.choices("b"), ["preview"])
+        for state in ("running", "pausing", "paused", "failed", "blocked", "interrupted"):
+            lab.save(d, {"turns": [{"status": "achieved"}, {"status": state}]})
+            self.assertEqual(playgrounds.choices("b"), ["1"])
+            with self.assertRaises(ValueError):
+                playgrounds.launch("b", "2")
+        (lab.turn_dir(d, 1) / "artifact.zip").unlink()
         backup = d / "work/freeze/nominal"
         backup.mkdir(parents=True)
-        (backup / "file").write_text("legacy")
-        self.assertEqual(playgrounds.choices("b"), ["current"])
-        token = playgrounds.launch("b", "current")["token"]
-        self.assertEqual(
-            playgrounds.request(token, "GET", "submission/file")[2], b"legacy"
-        )
-        lab.save(d, {"turns": [{"status": "running"}]})
-        self.assertEqual(playgrounds.choices("b"), ["preview"])
-        token = playgrounds.launch("b", "preview")["token"]
-        with self.assertRaises(FileNotFoundError):
-            playgrounds.request(token, "GET", "submission/file")
+        (backup / "file").write_text("unfinished")
+        self.assertEqual(playgrounds.choices("b"), [])
+        for choice in ("current", "preview", "1"):
+            with self.assertRaises(ValueError):
+                playgrounds.launch("b", choice)
 
     def test_unsafe_inputs(self):
         self.fixture()

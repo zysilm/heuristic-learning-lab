@@ -62,7 +62,7 @@ class RuntimeTest(unittest.TestCase):
             self.assertNotIn("dashboard", task.lower())
             (log / "goal.md").write_text(task)
             (work / "notes.txt").write_text("结果")
-            return subprocess.Popen(["/usr/bin/true"])
+            return subprocess.Popen([r.sys.executable, "-c", "pass"])
 
         with patch.object(r, "invoke", fake), patch.object(r.threading, "Thread"):
             sid = r.start("clean")["id"]

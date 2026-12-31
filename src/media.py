@@ -2,12 +2,12 @@
 
 import hashlib
 import os
-import signal
 import stat
 import subprocess
 import sys
 import threading
 from . import runtime
+from .platform_io import invalid_link, open_regular, stop_group
 
 
 def renderer(project):
@@ -23,15 +23,15 @@ def renderer(project):
 
 def videos(session):
     turns = session / "turns"
-    if not turns.is_dir() or turns.is_symlink():
+    if not turns.is_dir() or invalid_link(turns):
         return []
     items = []
     for turn in sorted(turns.iterdir(), reverse=True):
         folder = turn / "visualization"
         if (
             not turn.name.isdecimal()
-            or turn.is_symlink()
-            or folder.is_symlink()
+            or invalid_link(turn)
+            or invalid_link(folder)
             or not folder.is_dir()
         ):
             continue
@@ -69,7 +69,7 @@ def listing(session):
 def open_video(session, token):
     for entry in videos(session):
         if entry["id"] == token:
-            fd = os.open(entry["path"], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            fd = open_regular(entry["path"])
             info = os.fstat(fd)
             if stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
                 return os.fdopen(fd, "rb")
@@ -83,7 +83,9 @@ def render_once(script, work, turn):
     if output.is_symlink() or work.is_symlink():
         return
     env = {
-        k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR", "LANG") if k in os.environ
+        k: os.environ[k]
+        for k in ("PATH", "HOME", "TMPDIR", "LANG", "SYSTEMROOT", "TEMP", "TMP")
+        if k in os.environ
     }
     with (turn / "render.log").open("wb") as log:
         proc = subprocess.Popen(
@@ -98,7 +100,7 @@ def render_once(script, work, turn):
         try:
             return proc.wait(timeout=180)
         except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
+            stop_group(proc)
             proc.wait()
             log.write(b"Renderer timed out\n")
             return -1

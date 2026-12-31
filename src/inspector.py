@@ -6,15 +6,22 @@ import stat
 from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from . import runtime
+from .platform_io import invalid_link, open_regular
 
 TEXT = set(
     ".py .md .txt .json .jsonl .yaml .yml .toml .csv .tsv .log .sh .cpp .h .c .js .ts .css .html .xml .rs .tex".split()
 )
 MAX_BYTES = 512 * 1024
-DIRECTORY = os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW
+if os.name != "nt":
+    DIRECTORY = os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW
 
 
 def child_dir(stack, parent, component):
+    if os.name == "nt":
+        directory = parent / component
+        if invalid_link(directory) or directory.resolve(strict=True) != directory:
+            raise OSError("Linked workspace")
+        return directory
     fd = os.open(component, DIRECTORY, dir_fd=parent)
     stack.callback(os.close, fd)
     return fd
@@ -25,8 +32,13 @@ def workspace(session):
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", session):
         raise ValueError("invalid session")
     with ExitStack() as stack:
-        root = os.open(runtime.DATA / "sessions", DIRECTORY)
-        stack.callback(os.close, root)
+        root = (
+            child_dir(stack, runtime.DATA, "sessions")
+            if os.name == "nt"
+            else os.open(runtime.DATA / "sessions", DIRECTORY)
+        )
+        if os.name != "nt":
+            stack.callback(os.close, root)
         matches = []
         for project in os.listdir(root):
             if not runtime.ID.fullmatch(project):
@@ -44,7 +56,11 @@ def workspace(session):
 
 def allowed(name):
     return (
-        name and not name.startswith(".") and "\\" not in name and name != "__pycache__"
+        name
+        and not name.startswith(".")
+        and ":" not in name
+        and "\\" not in name
+        and name != "__pycache__"
     )
 
 
@@ -54,7 +70,11 @@ def files(session):
             if not allowed(name):
                 continue
             try:
-                item = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                item = (
+                    (fd / name).lstat()
+                    if os.name == "nt"
+                    else os.stat(name, dir_fd=fd, follow_symlinks=False)
+                )
                 if stat.S_ISDIR(item.st_mode) and depth < 16:
                     with ExitStack() as stack:
                         child = child_dir(stack, fd, name)
@@ -83,8 +103,12 @@ def preview(session, rel):
     with workspace(session) as root, ExitStack() as stack:
         for name in parts[:-1]:
             root = child_dir(stack, root, name)
-        fd = os.open(
-            parts[-1], os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=root
+        fd = (
+            open_regular(root / parts[-1])
+            if os.name == "nt"
+            else os.open(
+                parts[-1], os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=root
+            )
         )
         stack.callback(os.close, fd)
         item = os.fstat(fd)

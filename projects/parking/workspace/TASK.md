@@ -56,13 +56,27 @@ The simulator checks the full body along each arc. Touching a car or curb produc
 
 For `success`, the entire body must be inside the slot, the absolute heading at most 5° and speed exactly zero at five consecutive step ends. Failure to succeed by step 450 yields `timeout`. Invalid commands yield `invalid`. Exceptions and independent evaluation timeouts yield `error`. Count all failures in the denominator.
 
-Compare candidates on the same fresh scenarios. Among candidates within 0.5 percentage points of the highest success rate, minimize the following criteria in order. Exact ties remain tied.
+### Driving quality
 
-1. Raw byte count of `policy.py`, including all specialized code, data, parameters and decompression logic.
+Any contact ends the episode immediately. No quality score can turn a collision into a success. The following measures apply to the whole maneuver, including the final hold. Neither a gap below 0.30 m nor extra road width alone causes failure.
+
+- `min_gap_m` is the smallest Euclidean distance between the moving body and either parked vehicle. It excludes the curb. Measure between rectangles, including corners, at the initial pose and at the midpoint and end of every collision-free step.
+- `peak_outer_m` is the greatest distance from the curb to any point of the body at the same samples. `extra_width_m` is that peak minus the initial outer edge. This counts front and rear swing and avoids charging for the assigned starting pose.
+- `close_cost_s` sums `0.1 × max(0, 1 − gap / 0.30)²` using each step's midpoint gap in meters. Shorter and less severe close approaches cost less. Waiting at a safe distance cannot dilute earlier penalties.
+- `maneuver_cost` is `close_cost_s / 1 s + extra_width_m / 1 m`. For example, spending one second at 0.15 m clearance costs as much as an extra 0.25 m of outward swing. These weights are simulation preferences. The 0.05 s sampling interval for body extrema does not replace continuous swept collision checks.
+
+The per-episode quality fields cover completed collision-free steps. Only successful episodes contribute to the quality means in the batch summary. Report the full outcome counts alongside them.
+
+### Candidate selection
+
+Compare frozen candidates on the same fresh scenarios. First maximize success rate. Keep only candidates with at least one success and within 0.5 percentage points of the best rate. If nobody succeeds, there is no winner. Among eligible candidates, minimize the following values in order. Exact ties remain tied.
+
+1. Mean `maneuver_cost` over successes.
 2. Mean `effort` over successes. Each episode averages `(Δv/0.3)² + (Δd/radians(4.5))²` over steps.
 3. Mean `shifts` over successes. Count sign changes in nonzero speeds, excluding the initial start.
+4. Raw byte count of `policy.py`, including all specialized code, data, parameters and decompression logic.
 
-With no successes, behavioral metrics rank as infinity and appear as JSON null. Mean successful `steps` is diagnostic only. `wilson95` gives the Wilson 95% interval. Freeze before final validation, use unseen seeds, retain failures and draw fresh samples after any tuning. Keep reports outside the submission directory.
+Use `best_candidates(results)` from `parking.py` with a list of batch summaries, each extended with its submission size under `bytes`. Without successes, behavioral means appear as JSON null. Mean successful `steps` is diagnostic only. `wilson95` gives the Wilson 95% interval. Freeze before final validation, use unseen seeds, retain failures and draw fresh samples after tuning. Keep reports outside the submission directory.
 
 ## Constraints
 

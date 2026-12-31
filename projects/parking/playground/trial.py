@@ -16,9 +16,7 @@ import parking
 def main():
     (length, offset, y, degrees), source = json.load(sys.stdin)
     env = parking.Env()
-    env.length = length
-    env.cars = parking.geometry(length)
-    env.state = (length + offset, y, math.radians(degrees), 0.0, 0.0)
+    env.reset_pose(length, offset, y, math.radians(degrees))
     resource.setrlimit(resource.RLIMIT_CPU, (3, 4))
     resource.setrlimit(resource.RLIMIT_FSIZE, (256 * 1024, 256 * 1024))
     sandbox = ctypes.CDLL("/usr/lib/libsandbox.dylib")
@@ -31,7 +29,7 @@ def main():
         env.step(scope["act"](env.observe()))
         if env.status != "invalid":
             frames.append([*env.state, env.shifts, env.hold])
-    json.dump({"status": env.status, "frames": frames}, sys.stdout, allow_nan=False)
+    json.dump({"status": env.status, "frames": frames, "quality": env.quality()}, sys.stdout, allow_nan=False)
 
 
 if __name__ == "__main__":

@@ -1,14 +1,61 @@
-# HL Lab
+<p align="center"><img src="src/ui/logo.svg" width="104" alt="HL Lab"></p>
+<h1 align="center">HL Lab</h1>
+<p align="center"><strong>Heuristic Learning Lab</strong><br>
+给 Codex 一个研究目标，看它运行仿真，再亲手试试它写出的程序。</p>
 
-[English](README.md) · 简体中文
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="#内置实验">内置实验</a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#创建项目">创建项目</a> ·
+  <a href="docs/project-guide.md">开发指南</a>
+</p>
 
-在 Mac 上用 Codex 做实验。选一个研究目标，让 Codex 编写代码、运行仿真、比较结果。你可以随时查看回放、暂停实验，或补充要求让它继续研究。
+<p align="center">
+  <img alt="本地网页" src="https://img.shields.io/badge/dashboard-local-24292f">
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776ab">
+  <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
+</p>
 
-![HL Lab 会话概览示例，左侧播放 Dex5-S Pen Spinning仿真，右侧显示研究进展和目标](.github/readme/dashboard.png)
+灵巧手能接住随机落下的笔，连续转满一分钟吗？汽车能在侧方停车时与前后车保持间距，又尽量少占用旁边的道路吗？HL Lab 让你在本机运行这两个实验。从终端启动网页，之后的研究操作都在浏览器中完成。
 
-## 安装与启动
+- **观察实验**。查看 Codex 正在执行的命令，回看仿真过程。
+- **调整目标**。暂停会话，补充新的要求，沿用同一份文件和对话继续研究。
+- **比较不同轮次**。查看代码，下载已保存的程序，在交互试验台中用同一场景复测。
+- **并行研究**。每个会话拥有独立工作区，共享本机算力和 Codex 额度。
 
-准备好 [uv](https://docs.astral.sh/uv/)、[Node.js](https://nodejs.org/)（含 npm）、curl 和 [FFmpeg](https://ffmpeg.org/)，并登录 [Codex CLI](https://developers.openai.com/codex/cli/)。
+<p align="center"><img src=".github/readme/dashboard.png" width="920" alt="HL Lab 会话概览，展示灵巧手转笔回放、研究目标和近期活动"></p>
+
+## 内置实验
+
+<!-- 有经过验证的实验片段后，在对应项目说明旁加入原速回放。 -->
+
+| 项目 | 研究目标 | 在交互试验台里试一试 |
+| --- | --- | --- |
+| [Dex5-S 灵巧手转笔](projects/hand/README.md) | 用简短的控制程序接住随机落下的笔，持续完成整圈旋转，保持 60 秒。 | 改变释放姿态和相机噪声，转动三维视角观察笔的两端。 |
+| [自动侧方泊车](projects/parking/README.md) | 在 45 秒内无碰撞入位，尽量与前后车辆保持间距，同时减少车身外摆。 | 拖动车辆、调整朝向或改变车位长度，查看最小车距和道路占用。 |
+
+试跑使用会话环境的独立副本，结果不计入独立评测。
+
+## 快速开始
+
+安装 [uv](https://docs.astral.sh/uv/)、curl 和 [FFmpeg](https://ffmpeg.org/)。开始研究前，先登录 [Codex CLI](https://developers.openai.com/codex/cli/)。内置策略沙箱需要 macOS。Linux 和 Windows 的网页与模拟器支持仍在测试中。
+
+### 使用安装包
+
+在 wheel 文件所在目录运行以下命令。安装包已包含编译好的前端，无需安装 Node.js。目前尚未发布到 PyPI。
+
+```sh
+uv tool install --python 3.12 ./hl_lab-0.1.0-py3-none-any.whl
+hl setup
+hl
+```
+
+首次安装会把两个内置项目放到 `~/.hl-lab/projects/`，并下载灵巧手模型。如果只想先试泊车，改用 `hl setup parking`。重复执行安装命令会复用已下载的模型，保留已有项目文件。会话保存在 `~/.hl-lab/data/`，升级工具时继续保留。
+
+### 从源码运行
+
+安装 [Node.js 和 npm](https://nodejs.org/) 用于构建前端。在 macOS 或 Linux 的终端运行以下命令。
 
 ```bash
 git clone https://github.com/zysilm/heuristic-learning-lab.git
@@ -17,24 +64,25 @@ cd heuristic-learning-lab
 ./hl
 ```
 
-打开 [本地仪表盘](http://127.0.0.1:8765)。点击侧栏底部的 **中文** 切换语言，项目提示词与研究记录保留原文。首次安装会自动下载灵巧手模型，以后在仓库目录运行 `./hl` 即可。
+Windows 用户可在仓库中依次运行 `npm ci`、`npm run build` 和 `uv build`，进入 `dist/` 后按上方的安装包流程操作。源码版的项目和数据保存在仓库内。用 `./hl setup --minimal` 可跳过模型下载。
 
-## 第一次实验
+### 开始实验
 
-1. 在左栏选择 **Dex5-S Pen Spinning**，点击 **新建会话**。
-2. 填写会话名称，选择模型和推理强度。首次体验可以留空「本轮补充说明」，点击 **启动 Goal 研究**。
-3. 在 **会话概览** 看仿真回放，在 **研究活动** 查看 Codex 正在尝试的方法和执行的命令。
-4. 每轮结束后，可以在概览中预览或下载已保存的成果。打开 **文件与代码** 查看程序，或在 **研究报告** 中点击 **生成报告**。
-5. 在会话的「交互试验台」选择轮次并确认信任项目。调整落笔位置、朝向和相机噪声种子，运行可信的控制程序并查看三维回放。试跑使用会话环境的独立副本，不计入正式评测。
+启动时会自动打开 [HL Lab](http://127.0.0.1:8765)。下次只需运行 `hl`，源码版则运行 `./hl`。使用 `--no-browser` 可只打印网址，用 `--port 8767` 可指定其他端口。
 
-同一项目或不同项目的多个会话可以并行研究。每个会话独立保存文件、回放和提交成果，共享本机算力和 Codex 额度。想中途停下，点击 **暂停研究**。下次打开同一会话，点击 **继续研究** 即可沿用之前的对话和文件。
+1. 选择项目，点击 **新建会话**。填写名称，选择模型和推理强度，点击 **启动 Goal 研究**。
+2. 在 **会话概览** 看回放，在 **研究活动** 查看命令。需要调整目标时，点击 **暂停研究**，再通过 **继续研究** 补充要求。
+3. 有轮次完成并保存成果后，打开 **交互试验台**。检查项目代码并确认信任，有多个可用轮次时可选择其中一轮试跑。
+4. 打开 **文件与代码** 查看程序，下载已保存的成果，或在 **研究报告** 中生成报告。
 
-## 换个研究目标
+点击侧栏的 **中文** 切换界面语言。项目指令和已有研究记录保留原文。
 
-用 Codex 创建项目时，实验回放和交互试验台默认都开启。可以在网页中分别关闭，也可以直接告诉 `$create-project` 需要关闭哪一项。
+## 创建项目
 
-在左栏点击 **新建项目**，填写研究目标。可以让 Codex 生成初始环境、复制已有环境，或从空白工作区开始。成果偏好默认选择极简程序，也可选择自由形式。
+点击 **新建项目**，可以让 Codex 生成实验环境、复制已有环境或从空白工作区开始。**极简程序** 优先单文件提交，**自由形式** 由项目定义交付格式。用 Codex 生成项目时，视频回放和交互试验台默认开启，可分别关闭。
 
-复杂项目可以在仓库中对 Codex 说 `$create-project 帮我设计自动泊车实验，先讨论模拟器。` 运行前请检查生成的代码。若项目提供安装脚本，检查后运行 `./hl setup <项目 ID>`。
+复杂实验可以先在仓库中使用 Codex 的 [项目创建技能](.agents/skills/create-project/SKILL.md) 讨论方案。
 
-[灵巧手评测与回放（英文）](projects/hand/README.md) · [项目与开发指南](docs/project-guide.md) · [自动泊车项目](projects/parking/README.md)
+> $create-project 帮我设计一个仓库机器人实验。先讨论仿真环境和成功标准，暂时不写文件。
+
+运行前检查生成的代码。如果项目提供安装脚本，审核后执行 `hl setup <项目 ID>`（源码版用 `./hl setup <项目 ID>`）。工作区边界、评测与回放接口见 [开发指南](docs/project-guide.md)。

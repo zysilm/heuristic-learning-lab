@@ -28,6 +28,8 @@ def scenario(seed):
 
 
 def run(params):
+    if sys.platform != "darwin":
+        raise ValueError("Sandboxed controller execution requires macOS.")
     pose = params["pose"]
     limits = [(5.6, 7.6), (-8, 12), (2.95, 12), (-90, 90)]
     if (

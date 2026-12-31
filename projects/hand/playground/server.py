@@ -14,15 +14,11 @@ HERE = Path(__file__).resolve().parent
 LIMITS = [(-115, -85), (-15, 15), (350, 650), (-180, 180), (-10, 10)]
 
 
-def policies():
+def policy():
     path = Path("submission/policy.py")
-    if path.is_file() and path.stat().st_size <= 2**20:
-        yield "selected", "Saved controller", path.read_bytes()
-    yield (
-        "rest",
-        "Example · relaxed hand",
-        (HERE.parent / "examples/rest.py").read_bytes(),
-    )
+    if not path.is_file() or not 0 < path.stat().st_size <= 2**20:
+        raise ValueError("This round requires a nonempty policy.py of up to 1 MiB.")
+    return path.read_bytes()
 
 
 def digest(source):
@@ -81,15 +77,8 @@ def initial(values):
 
 def simulate(params):
     seed, values = validate(params)
-    source = next(
-        (
-            data
-            for sid, _, data in policies()
-            if sid == params["session"] and digest(data) == params["sha"]
-        ),
-        None,
-    )
-    if source is None:
+    source = policy()
+    if digest(source) != params["sha"]:
         raise ValueError("The submission changed or disappeared. Reload the page.")
     from workspace.arena import PLANT, World
 
@@ -129,11 +118,9 @@ def application(environ, start_response):
     try:
         if endpoint == ("GET", "/scene"):
             data = scene()
-        elif endpoint == ("GET", "/policies"):
-            data = [
-                {"id": sid, "name": name, "sha": digest(source), "size": len(source)}
-                for sid, name, source in policies()
-            ]
+        elif endpoint == ("GET", "/policy"):
+            source = policy()
+            data = {"sha": digest(source), "size": len(source)}
         elif endpoint == ("POST", "/simulate"):
             data = simulate(json.loads(environ["wsgi.input"].read(2049)))
         else:

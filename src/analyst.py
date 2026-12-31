@@ -38,7 +38,7 @@ def read(sid):
         if (d / "report.json").is_file():
             return {
                 "status": "ready",
-                "report": json.loads((d / "report.json").read_text()),
+                "report": json.loads((d / "report.json").read_text(encoding="utf-8")),
             }
         return {
             "status": "failed"
@@ -156,7 +156,7 @@ def _run(sid, d):
                 stderr=err,
                 start_new_session=True,
             )
-        result = json.loads((d / "response.json").read_text())
+        result = json.loads((d / "response.json").read_text(encoding="utf-8"))
         for s in result["sections"]:
             s["evidence"] = [p for p in s["evidence"] if p in bundle]
         tmp = d / "report.tmp"

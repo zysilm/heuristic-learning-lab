@@ -23,17 +23,20 @@ class PlaygroundTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate({"seed": 42, "pose": [-100, 0, 900, 0, 0]})
 
-    def test_example_drop(self):
+    @unittest.skipUnless(sys.platform == "darwin", "macOS policy sandbox")
+    def test_saved_drop(self):
         policy = (HERE.parent / "examples/rest.py").read_bytes()
         params = {
             "seed": 10,
             "pose": [-100, 0, 500, 30, 0],
-            "session": "rest",
             "sha": digest(policy),
         }
-        with self.assertRaises(ValueError):
-            simulate(dict(params, sha="wrong"))
-        with patch("sys.path", [str(HERE.parent), *sys.path]):
+        with (
+            patch("sys.path", [str(HERE.parent), *sys.path]),
+            patch(__package__ + ".server.policy", return_value=policy),
+        ):
+            with self.assertRaises(ValueError):
+                simulate(dict(params, sha="wrong"))
             result = simulate(params)
         frames = np.frombuffer(base64.b64decode(result["frames"]), "<f4").reshape(
             -1, 25, 7

@@ -31,7 +31,7 @@ The local backend and seeds differ from the original experiment. A two-second ca
 
 Open **Playground** inside a session with a WebGL-enabled browser on a Mac. Choose the round and confirm you trust the project. HL Lab prepares an isolated copy of the session’s original simulator and the selected submission.
 
-1. Choose **Example · relaxed hand** to check the simulation or use the selected trusted submission (a self-contained `policy.py` of up to 1 MiB). Without a submission, you can still try the example.
+1. Wait for a completed round with a saved, self-contained `policy.py` of up to 1 MiB. The Playground uses that submission directly. A round selector appears only when multiple submissions are available.
 2. Set the center coordinates in millimeters, azimuth and elevation in degrees, and the camera noise seed. The sliders stay inside the task limits. **Randomize** changes both pose and seed.
 3. Click **Run drop**. Only this action runs the selected policy, using the Mac judge's sandboxed single-file loader and its original CPU scoring routine. A trial simulates 60 seconds. Playback stops at ground contact if the pen falls.
 4. Drag to orbit, scroll to zoom, or use the preset views. Scrub or change playback speed to inspect the two colored ends. Keep the same seed and pose when changing controllers to compare them on the same drop.

@@ -22,7 +22,6 @@ import {
   History,
   Search,
   Terminal,
-  Atom,
   X,
   FileCode,
   RefreshCw,
@@ -35,6 +34,8 @@ import {
 
 // @ts-ignore
 import "./styles.css";
+// @ts-expect-error esbuild embeds SVG assets as data URLs.
+import logo from "./logo.svg";
 type Row = Record<string, any>;
 let zh = localStorage.getItem("hl.language") === "zh";
 const tr = (en: string, cn: string) => (zh ? cn : en);
@@ -216,8 +217,7 @@ function ModelPicker({ catalog, previous }: { catalog: Row; previous?: Row }) {
     </div>
   );
 }
-function Playground({ s }: { s: Row }) {
-  const versions = useLoad("playground/" + s.id);
+function Playground({ s, versions }: { s: Row; versions: string[] }) {
   const [chosen, select] = useState("");
   const [trusted, trust] = useState(false);
   const [generation, reload] = useState(0);
@@ -225,7 +225,7 @@ function Playground({ s }: { s: Row }) {
   const [token, show] = useState("");
   const [full, expand] = useState(false);
   const panel = React.useRef<HTMLElement>(null);
-  const turn = chosen || (Array.isArray(versions) ? versions[0] : "");
+  const turn = versions.includes(chosen) ? chosen : versions[0];
   useEffect(() => {
     if (!turn || !trusted) return;
     let stale = false;
@@ -260,38 +260,58 @@ function Playground({ s }: { s: Row }) {
     document.addEventListener("fullscreenchange", sync);
     return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
-  const label = (n: string) =>
-    n === "preview"
-      ? tr("No submission yet", "暂无提交")
-      : n === "current"
-        ? tr(
-            "Current working copy · no round snapshot",
-            "工作区当前提交 · 无轮次快照",
-          )
-        : tr("Round " + n, "第 " + n + " 轮");
-  if (versions?.error) return <section role="alert">{versions.error}</section>;
-  if (!turn)
-    return <section>{tr("Loading submissions…", "正在读取提交…")}</section>;
+  const label = (n: string) => tr("Round " + n, "第 " + n + " 轮");
+  if (!turn) {
+    const running = s.status === "running";
+    const snapshotFailed = s.turns.at(-1)?.artifactError;
+    return (
+      <section className="playground">
+        <div className="playgroundIntro" role="status">
+          <Gamepad2 size={32} />
+          <h2>{tr("No submission yet", "还没有可试跑的成果")}</h2>
+          <p>
+            {running
+              ? tr(
+                  `Round ${s.turns.length} is running. You can try its submission here as soon as the round finishes and saves it.`,
+                  `第 ${s.turns.length} 轮研究正在进行。该轮完成并保存成果后，这里会自动显示试跑入口。`,
+                )
+              : snapshotFailed
+                ? tr(
+                    "The submission could not be saved. Check the session overview for details.",
+                    "本轮成果保存失败，请在会话概览中查看原因。",
+                  )
+                : tr(
+                    "Once a round finishes with a saved submission, you can try it here.",
+                    "会话中有已完成且保存了成果的轮次后，就可以在这里试跑。",
+                  )}
+          </p>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="playground" ref={panel}>
       <div className="row">
-        <label>
-          {tr("Submission", "提交版本")}
-          <select
-            value={turn}
-            onChange={(e) => {
-              show("");
-              select(e.target.value);
-            }}
-            disabled={versions.length === 1}
-          >
-            {versions.map((n: string) => (
-              <option key={n} value={n}>
-                {label(n)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {versions.length === 1 ? (
+          <strong>{label(turn)}</strong>
+        ) : (
+          <label>
+            {tr("Submission", "提交版本")}
+            <select
+              value={turn}
+              onChange={(e) => {
+                show("");
+                select(e.target.value);
+              }}
+            >
+              {versions.map((n: string) => (
+                <option key={n} value={n}>
+                  {label(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="actions">
           {trusted && (
             <button onClick={() => reload((v) => v + 1)}>
@@ -299,7 +319,7 @@ function Playground({ s }: { s: Row }) {
               {tr("Reset", "重置")}
             </button>
           )}
-          {document.fullscreenEnabled && (
+          {trusted && document.fullscreenEnabled && (
             <button
               onClick={() =>
                 full
@@ -318,21 +338,13 @@ function Playground({ s }: { s: Row }) {
       {!trusted ? (
         <div className="playgroundIntro">
           <Gamepad2 size={32} />
-          <h2>{tr("Try an interactive experiment", "交互试验")}</h2>
+          <h2>{tr("Submission ready to try", "成果已就绪")}</h2>
           <p>
             {tr(
               "This opens project code on your Mac with a separate copy of the session’s initial workspace. Only open projects you trust.",
               "将在 Mac 上运行项目代码，使用会话初始环境的独立副本。请仅打开你信任的项目。",
             )}
           </p>
-          {turn === "preview" && (
-            <p>
-              {tr(
-                "There is no saved submission. The project can only show a preview.",
-                "还没有保存的提交，目前只能预览项目环境。",
-              )}
-            </p>
-          )}
           <button className="primary" onClick={() => trust(true)}>
             {tr("Trust project and open", "信任项目并打开")}
           </button>
@@ -432,6 +444,17 @@ function App() {
     running = activeSessions[0],
     currentActive = !!s && activeSessions.includes(s),
     legacyBusy = !snapshot.parallel && activeSessions.length > 0;
+  const playgroundRounds: string[] =
+    p?.playground && s
+      ? s.turns
+          .flatMap((t: Row, i: number) =>
+            t.artifact?.count > 0 &&
+            ["completed", "achieved"].includes(t.status)
+              ? [String(i + 1)]
+              : [],
+          )
+          .reverse()
+      : [];
   const usage = research
     ? goalUsage(modal === "resume" ? s! : p, modal === "resume", note)
     : null;
@@ -520,9 +543,7 @@ function App() {
     <div className={collapsed ? "app small" : "app"}>
       <aside>
         <div className="brand">
-          <i>
-            <Atom size={25} />
-          </i>{" "}
+          <img src={logo} width={34} height={34} alt="" />
           HL Lab{" "}
           <button className="mobile" onClick={() => fold(true)}>
             <X />
@@ -825,7 +846,9 @@ function App() {
                   {page === 1 && <Turns s={s} open={open} />}
                   {page === 2 && <Files s={s} path={path} file={file} />}
                   {page === 3 && <Report s={s} open={open} />}
-                  {page === 4 && p.playground && <Playground s={s} />}
+                  {page === 4 && p.playground && (
+                    <Playground s={s} versions={playgroundRounds} />
+                  )}
                 </div>
               )}
             </>
@@ -1921,4 +1944,9 @@ function Report({ s, open }: any) {
     </>
   );
 }
+const favicon = document.createElement("link");
+favicon.rel = "icon";
+favicon.type = "image/svg+xml";
+favicon.href = logo;
+document.head.append(favicon);
 createRoot(document.getElementById("root")!).render(<App />);

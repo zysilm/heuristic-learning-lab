@@ -31,7 +31,7 @@ class Sessions(unittest.TestCase):
         with (
             patch.object(lab.subprocess, "Popen", return_value=p) as spawn,
             patch.object(lab.threading, "Thread"),
-            patch.object(lab.os, "killpg") as kill,
+            patch.object(lab, "stop_group") as kill,
         ):
             sid = lab.start("test", "抓笔")["id"]
             d = lab.folder(sid)

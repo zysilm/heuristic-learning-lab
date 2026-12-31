@@ -1,7 +1,6 @@
 """Optional, passive recorder for the local viewer. Never render in a simulation."""
 
 import atexit
-import fcntl
 import os
 import time
 import tempfile
@@ -78,7 +77,13 @@ class Observer:
         longest = self.directory / "longest.bin"
         if size > self.saved:
             with (self.directory / "record.lock").open("a") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX)
+                if os.name == "nt":
+                    import msvcrt
+                    lock.seek(0)
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(lock, fcntl.LOCK_EX)
                 previous = longest.stat().st_size if longest.exists() else 0
                 if size > previous:
                     self.publish(longest)

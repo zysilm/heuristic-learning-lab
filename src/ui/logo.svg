@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+ <title>HL Lab — Relay</title>
+ <rect width="96" height="96" rx="23" fill="#00594e"/>
+ <g transform="translate(9 0) skewX(-10)">
+  <path fill="#eaffef" d="M17 21h14v19h15V21h14v54H46V54H31v21H17z"/>
+  <path fill="#c1fa58" d="M46 40h14v21h19v14H46z"/>
+ </g>
+</svg>

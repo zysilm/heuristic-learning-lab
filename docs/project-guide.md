@@ -77,7 +77,7 @@ data/hl_lab.db 是通用会话索引，./hl index 可重建。灵巧手原评测
 
 网页和 `$create-project` 创建新项目时，实验回放（`visualization`）与交互试验台（`playground`）默认都开启（`required`）。用户可在网页分别关闭（`off`），或直接告诉 Codex，例如「只关闭回放」。开启的功能必须提供对应入口，关闭的功能不生成对应目录。空白和复制模板不调用生成器。创建选项不写入 GOAL.md。
 
-提供 `playground/index.html` 即可在会话内显示「交互试验台」。平台负责选择轮次、全屏、同端口路由和临时目录管理。每次打开或切换轮次都会复制本会话的初始环境到 `workspace/`，把该轮的 `artifact.zip` 安全解压到 `submission/`。旧会话没有轮次快照时可使用明确标记的本会话 `work/freeze/nominal` 副本。尚无提交时 `submission/` 为空。复用原模拟器，不修改研究文件或评测记录。
+提供 `playground/index.html` 即可在会话内显示「交互试验台」。平台负责选择轮次、全屏、同端口路由和临时目录管理。每次打开或切换轮次都会复制本会话的初始环境到 `workspace/`，把该轮的 `artifact.zip` 安全解压到 `submission/`。没有完成并保存成果的轮次时，标签页只显示状态，不提供启动按钮。有一个可用轮次时直接展示轮次名称，多个时才显示选择框。复用原模拟器，不修改研究文件或评测记录。
 
 页面运行在只允许脚本的沙盒 iframe 中。资源和请求用相对地址，静态页面可读取 `./workspace/` 和 `./submission/` 下的数据。需要模拟等动态操作时，提供 `playground/server.py` 中的标准 WSGI 函数 `application(environ, start_response)`。例如 `fetch("./scene")` 对应 `PATH_INFO` 为 `/scene`。每次请求在临时目录中启动独立 Python 进程，接口由项目自行设计。无需指定项目编号、端口、环境变量或会话路径。
 

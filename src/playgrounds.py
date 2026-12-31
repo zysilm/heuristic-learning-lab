@@ -6,7 +6,6 @@ import mimetypes
 import os
 import secrets
 import shutil
-import signal
 import stat
 import subprocess
 import sys
@@ -20,6 +19,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from . import runtime
+from .platform_io import invalid_link, open_regular, stop_group
 
 _LIMIT = 512 * 1024**2
 MAX_BODY = 8 * 1024**2
@@ -46,34 +46,29 @@ def choices(sid):
         if (session / "session.json").exists()
         else []
     )
-    rounds = [
+    return [
         str(n)
         for n in range(len(turns), 0, -1)
-        if (runtime.turn_dir(session, n) / "artifact.zip").is_file()
+        if turns[n - 1]["status"] in ("completed", "achieved")
+        and (runtime.turn_dir(session, n) / "artifact.zip").is_file()
     ]
-    if rounds:
-        return rounds
-    # Before per-round archives existed, only the last frozen working copy survived.
-    current = session / "work/freeze/nominal"
-    if (
-        turns
-        and turns[-1]["status"] not in ("running", "pausing")
-        and not any(t.get("artifact") or t.get("artifactError") for t in turns)
-        and current.is_dir()
-        and current.resolve() == current
-        and any(current.iterdir())
-    ):
-        return ["current"]
-    return ["preview"]
 
 
 def _copy(src, dest, manifest=None):
     if not src.is_dir() or src.resolve() != src:
         raise ValueError("Missing or linked playground input")
-    for folder, dirs, files, fd in os.fwalk(src, follow_symlinks=False):
+    if os.name == "nt":
+        walk = ((root, dirs, files, None) for root, dirs, files in os.walk(src))
+    else:
+        walk = os.fwalk(src, follow_symlinks=False)
+    for folder, dirs, files, fd in walk:
         target = dest / Path(folder).relative_to(src)
         target.mkdir(exist_ok=True)
         for name in dirs:
+            if fd is None:
+                if invalid_link(Path(folder) / name):
+                    raise ValueError("Linked directory in playground input")
+                continue
             if not stat.S_ISDIR(
                 os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode
             ):
@@ -81,7 +76,11 @@ def _copy(src, dest, manifest=None):
         for name in files:
             path = target / name
             with os.fdopen(
-                os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd),
+                open_regular(Path(folder) / name)
+                if fd is None
+                else os.open(
+                    name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd
+                ),
                 "rb",
             ) as f:
                 info = os.fstat(f.fileno())
@@ -90,14 +89,15 @@ def _copy(src, dest, manifest=None):
                 with path.open("xb") as out:
                     shutil.copyfileobj(f, out)
             if manifest is not None:
-                key = str(path.relative_to(dest.parent))
+                key = path.relative_to(dest.parent).as_posix()
                 with path.open("rb") as f:
                     if (
                         manifest.pop(key, None)
                         != hashlib.file_digest(f, "sha256").hexdigest()
                     ):
                         raise ValueError("Initial workspace snapshot changed")
-            path.chmod(0o400)
+            if os.name != "nt":
+                path.chmod(0o400)
     if manifest:
         raise ValueError("Incomplete initial workspace snapshot")
 
@@ -120,7 +120,10 @@ def _unpack(archive, dest):
                 if (
                     size > _LIMIT
                     or len(parts) > 64
-                    or any(name in ("", ".", "..") or "\\" in name for name in parts)
+                    or any(
+                        name in ("", ".", "..") or "\\" in name or ":" in name
+                        for name in parts
+                    )
                     or stat.S_IFMT(item.external_attr >> 16) not in (0, stat.S_IFREG)
                 ):
                     raise ValueError("Unsafe or oversized submission")
@@ -128,7 +131,8 @@ def _unpack(archive, dest):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with z.open(item) as src, target.open("xb") as out:
                     shutil.copyfileobj(src, out)
-                target.chmod(0o400)
+                if os.name != "nt":
+                    target.chmod(0o400)
     except (zipfile.BadZipFile, RuntimeError, FileExistsError) as exc:
         raise ValueError("Invalid submission archive") from exc
 
@@ -176,16 +180,13 @@ def launch(sid, turn):
         if hashes.is_file():
             files = {
                 k: v
-                for k, v in json.loads(hashes.read_text()).items()
+                for k, v in json.loads(hashes.read_text(encoding="utf-8")).items()
                 if k.startswith("workspace/")
             }
         _copy(session / "initial/workspace", view.cwd / "workspace", files)
         dest = view.cwd / "submission"
         dest.mkdir()
-        if turn == "current":
-            _copy(session / "work/freeze/nominal", dest)
-        elif turn != "preview":
-            _unpack(runtime.turn_dir(session, int(turn)) / "artifact.zip", dest)
+        _unpack(runtime.turn_dir(session, int(turn)) / "artifact.zip", dest)
     except Exception:
         view.temp.cleanup()
         raise
@@ -230,7 +231,9 @@ def _dynamic(view, method, path, query, content_type, body):
         str(len(body)),
     ]
     env = {
-        k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR", "LANG") if k in os.environ
+        k: os.environ[k]
+        for k in ("PATH", "HOME", "TMPDIR", "LANG", "SYSTEMROOT", "TEMP", "TMP")
+        if k in os.environ
     }
     with (
         tempfile.TemporaryFile() as output,
@@ -248,7 +251,7 @@ def _dynamic(view, method, path, query, content_type, body):
         try:
             proc.communicate(body, timeout=60)
         except subprocess.TimeoutExpired as exc:
-            os.killpg(proc.pid, signal.SIGKILL)
+            stop_group(proc)
             proc.wait()
             raise ValueError("Playground timed out") from exc
         output.seek(0)
@@ -271,7 +274,10 @@ def request(token, method, rel, query="", content_type="", body=b""):
         view.last = time.monotonic()
     rel = unquote(rel) or "index.html"
     parts = rel.split("/")
-    if any(not p or p.startswith(".") or "\\" in p or "\x00" in p for p in parts):
+    if any(
+        not p or p.startswith(".") or "\\" in p or ":" in p or "\x00" in p
+        for p in parts
+    ):
         raise ValueError("Invalid playground path")
     with view.busy:
         if not view.cwd.exists():

@@ -90,14 +90,8 @@ aside {
   flex-shrink: 0;
   padding: 0 10px;
 }
-.brand i {
-  background: #006b5d;
-  color: #d7ffba;
-  border-radius: 10px;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
+.brand img {
+  flex-shrink: 0;
 }
 .label {
   font-size: 12px;
@@ -139,12 +133,6 @@ aside nav .nav {
 .projectActivity {
   margin-left: auto;
   color: var(--teal);
-}
-.nav.project span {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: left;
-  line-height: 1.35;
 }
 .project.on {
   box-shadow: inset 3px 0 var(--teal);

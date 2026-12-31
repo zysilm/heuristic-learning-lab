@@ -1,6 +1,5 @@
 """Serve one WSGI request without importing a project's code into the dashboard."""
 
-import resource
 import runpy
 import sys
 from pathlib import Path
@@ -9,7 +8,9 @@ from wsgiref.handlers import BaseCGIHandler
 
 def main():
     script, method, path, query, content_type, length = sys.argv[1:]
-    resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024**2, 64 * 1024**2))
+    if sys.platform != "win32":
+        import resource
+        resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024**2, 64 * 1024**2))
     env = {
         "REQUEST_METHOD": method,
         "SCRIPT_NAME": "",

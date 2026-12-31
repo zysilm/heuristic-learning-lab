@@ -1,14 +1,15 @@
 """Read-only round snapshots. Never execute submitted code."""
 
-import os, stat, tempfile, zipfile, shutil
+import stat, tempfile, zipfile, shutil
 from pathlib import Path
 from . import runtime
+from .platform_io import invalid_link, open_regular
 
 
 def snapshot(work, log):
     src = work / "freeze" / "nominal"
     for p in (work, src.parent, src):
-        if p.is_symlink():
+        if invalid_link(p):
             raise ValueError("Linked submission path")
     if not src.is_dir():
         return None
@@ -18,6 +19,8 @@ def snapshot(work, log):
         with zipfile.ZipFile(path, "w") as archive:
             for file in sorted(src.rglob("*")):
                 mode = file.lstat()
+                if invalid_link(file):
+                    raise ValueError("Linked submission path")
                 if stat.S_ISDIR(mode.st_mode):
                     continue
                 rel = file.relative_to(src)
@@ -33,9 +36,7 @@ def snapshot(work, log):
                     open(
                         file,
                         "rb",
-                        opener=lambda name, flags: os.open(
-                            name, flags | os.O_NOFOLLOW | os.O_NONBLOCK
-                        ),
+                        opener=open_regular,
                     ) as f,
                     archive.open(str(rel), "w", force_zip64=True) as out,
                 ):

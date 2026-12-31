@@ -2,14 +2,19 @@
 
 from functools import lru_cache
 import sys
-import datetime, hashlib, json, os, re, secrets, shutil, signal, sqlite3, subprocess, threading, tomllib
+import datetime, hashlib, json, os, re, secrets, shutil, sqlite3, subprocess, threading, tomllib
 from pathlib import Path
+
+from .platform_io import invalid_link, process_exists, stop_group
 
 GOAL_LIMIT = 4000
 
-ROOT = Path(__file__).resolve().parents[1]
-PROJECTS = ROOT / "projects"
-DATA = ROOT / "data"
+CODE = Path(__file__).resolve().parent
+INSTALLED = (CODE / "bundle").is_dir()
+ROOT = CODE / "bundle" if INSTALLED else CODE.parent
+HOME = (Path.home() / ".hl-lab").resolve() if INSTALLED else ROOT
+PROJECTS = HOME / "projects"
+DATA = HOME / "data"
 ID = re.compile("[a-z][a-z0-9_-]{0,62}")
 guard = threading.RLock()
 processes: dict[str, tuple[Path, subprocess.Popen]] = {}
@@ -41,7 +46,7 @@ def read_project(d):
             raise ValueError("入口不能是链接")
     from .media import renderer
 
-    c = tomllib.loads((d / "project.toml").read_text())
+    c = tomllib.loads((d / "project.toml").read_text(encoding="utf-8"))
     if not (d / "workspace").is_dir() or c.get("id", d.name) != d.name:
         raise ValueError("项目目录不完整")
     project = dict(
@@ -49,7 +54,7 @@ def read_project(d):
         name=c.get("name", d.name),
         nameEn=c.get("name_en"),
         language=c.get("language", "zh"),
-        goal=(d / "GOAL.md").read_text(),
+        goal=(d / "GOAL.md").read_text(encoding="utf-8"),
         template=c.get("template", "custom"),
         artifact=c.get("artifact", "compact"),
         renderer=renderer(d.name) is not None,
@@ -78,8 +83,8 @@ def projects():
 
 
 def copy_workspace(src, dst):
-    if src.is_symlink() or any(
-        p.is_symlink() or not (p.is_dir() or p.is_file()) for p in src.rglob("*")
+    if invalid_link(src) or any(
+        invalid_link(p) or not (p.is_dir() or p.is_file()) for p in src.rglob("*")
     ):
         raise ValueError("工作区只接受普通文件和目录")
     shutil.copytree(
@@ -94,10 +99,11 @@ def copy_workspace(src, dst):
 def models():
     try:
         job = subprocess.run(
-            [sys.executable, "-IB", str(ROOT / "src/goal_runner.py"), "--models"],
+            [sys.executable, "-IB", str(CODE / "goal_runner.py"), "--models"],
             timeout=15,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True,
         )
         return json.loads(job.stdout)
@@ -120,8 +126,8 @@ def invoke(task, work, log, thread=None, model="", effort="", english=False):
     env = os.environ.copy()
     for k in ("CODEX_THREAD_ID", "PYTHONPATH"):
         env.pop(k, None)
-    env["PATH"] = str(ROOT / ".venv/bin") + os.pathsep + env["PATH"]
-    (log / "goal.md").write_text(task)
+    env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env["PATH"]
+    (log / "goal.md").write_text(task, encoding="utf-8")
     with (log / "agent.jsonl").open("w") as out, (log / "stderr.log").open("w") as err:
         if log.parent.name == "builds":
             cmd = [
@@ -140,7 +146,7 @@ def invoke(task, work, log, thread=None, model="", effort="", english=False):
             ]
         else:
             env["HL_LANGUAGE"] = "en" if english else "zh"
-            cmd = [sys.executable, "-IB", str(ROOT / "src/goal_runner.py")]
+            cmd = [sys.executable, "-IB", str(CODE / "goal_runner.py")]
             if model:
                 cmd.extend(["--model", model, effort])
             if thread:
@@ -164,7 +170,7 @@ def wait_for_project_build(p, limit):
             else ("stopped" if p.returncode < 0 else "failed")
         )
     except subprocess.TimeoutExpired:
-        os.killpg(p.pid, signal.SIGKILL)
+        stop_group(p)
         p.wait()
         return "timeout"
 
@@ -187,7 +193,7 @@ def check_assets(project, meta):
     for name in meta["requiredFiles"]:
         file = workspace / name
         if file.resolve() != workspace.resolve() / name or not file.is_file():
-            raise ValueError(f"Missing workspace file {name}. Run ./hl setup {project.name}")
+            raise ValueError(f"Missing workspace file {name}. Run {'hl' if INSTALLED else './hl'} setup {project.name}")
 
 
 def copy_environment(source, draft):
@@ -206,10 +212,10 @@ def copy_environment(source, draft):
             raise ValueError("Linked project file")
         if file.is_file():
             shutil.copyfile(file, draft / name)
-    with (draft / "project.toml").open("a") as out:
+    with (draft / "project.toml").open("a", encoding="utf-8") as out:
         out.write(f'required_files = {json.dumps(meta["requiredFiles"], ensure_ascii=False)}\n')
     (draft / "README.md").write_text(
-        f"Environment copied from `{source.name}`. See [GOAL.md](GOAL.md) for this project's objective.\n"
+        f"Environment copied from `{source.name}`. See [GOAL.md](GOAL.md) for this project's objective.\n", encoding="utf-8"
     )
 
 
@@ -237,12 +243,12 @@ def create(req):
     job = DATA / "builds" / secrets.token_hex(8)
     d = job / "draft"
     d.mkdir(parents=True)
-    (d / "GOAL.md").write_text(goal + "\n")
+    (d / "GOAL.md").write_text(goal + "\n", encoding="utf-8")
     (d / "project.toml").write_text(
-        f'id = "{id}"\nname = {json.dumps(name, ensure_ascii=False)}\ntemplate = "{t}"\nartifact = "{preference}"\n'
+        f'id = "{id}"\nname = {json.dumps(name, ensure_ascii=False)}\ntemplate = "{t}"\nartifact = "{preference}"\n', encoding="utf-8"
     )
     if t == "codex":
-        with (d / "project.toml").open("a") as out:
+        with (d / "project.toml").open("a", encoding="utf-8") as out:
             for key, mode in options.items():
                 out.write(f'{key} = "{mode}"\n')
     if t not in ("codex", "blank"):
@@ -259,14 +265,14 @@ def create(req):
             + ". Keep project.toml unchanged.\n"
             + f"visualization={options['visualization']}, playground={options['playground']}.\n"
             + "\n".join(
-                (skill / f).read_text()
+                (skill / f).read_text(encoding="utf-8")
                 for f in ("SKILL.md", "references/design.md", "references/delivery.md")
             )
         )
         if wait_for_project_build(invoke(task, d, job), 300) != "completed":
             raise ValueError("Codex 创建未完成，请检查 data/builds")
         if not all(
-            (d / f).is_file() and (d / f).read_text().strip()
+            (d / f).is_file() and (d / f).read_text(encoding="utf-8").strip()
             for f in ("workspace/TASK.md", "README.md", "GOAL.md")
         ):
             raise ValueError("缺少任务书、目标或说明，请检查草稿")
@@ -277,7 +283,7 @@ def create(req):
         raise ValueError("项目不能包含链接或数据库")
     if dest.exists():
         raise ValueError("项目已存在")
-    cfg = tomllib.loads((d / "project.toml").read_text())
+    cfg = tomllib.loads((d / "project.toml").read_text(encoding="utf-8"))
     if (
         cfg.get("id") != id
         or cfg.get("template") != t
@@ -344,12 +350,12 @@ def now():
 
 def save(d, meta):
     tmp = d / "session.tmp"
-    tmp.write_text(json.dumps(meta, ensure_ascii=False, indent=2))
+    tmp.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(d / "session.json")
 
 
 def metadata(d):
-    return json.loads((d / "session.json").read_text())
+    return json.loads((d / "session.json").read_text(encoding="utf-8"))
 
 
 def folder(sid):
@@ -403,10 +409,10 @@ def summary(d):
             turns=[],
             thread=None,
             updated="",
-            goal=(d / "goal.md").read_text(),
+            goal=(d / "goal.md").read_text(encoding="utf-8"),
             events=events,
             activity=recent(d),
-            status=(d / "status").read_text() if (d / "status").exists() else "running",
+            status=(d / "status").read_text(encoding="utf-8") if (d / "status").exists() else "running",
         )
     m = metadata(d)
     if not m["turns"]:
@@ -414,7 +420,7 @@ def summary(d):
     log = turn_dir(d, len(m["turns"]))
     if m["turns"][-1].get("mode") == "goal" and not m["turns"][-1].get("ended"):
         m["turns"][-1].update(goal_info(log))
-    goal = (d / "goal.md").read_text()
+    goal = (d / "goal.md").read_text(encoding="utf-8")
     return dict(
         **m,
         id=d.name,
@@ -519,7 +525,7 @@ def numbered_prompt(d, turns, task, english=False):
     header = pattern.format(number)
     if turns:
         previous = turn_dir(d, number - 1) / "goal.md"
-        if previous.is_file() and previous.read_text().startswith(
+        if previous.is_file() and previous.read_text(encoding="utf-8").startswith(
             pattern.format(number - 1)
         ):
             return header + "\n\n" + task
@@ -619,7 +625,7 @@ def launch(d, m, task, note, model, effort):
         m["turns"][-1].update(requestedModel=model, requestedEffort=effort)
     save(d, m)
     if not (d / "goal.md").exists():
-        (d / "goal.md").write_text(task)
+        (d / "goal.md").write_text(task, encoding="utf-8")
     english = m.get("language") == "en"
     task = round_prompt(d, m["turns"][:-1], task, note, english)
     try:
@@ -656,7 +662,7 @@ def start(id, name="", note="", model="", effort=""):
         copy_workspace(src / "workspace", snap / "workspace")
         copy_workspace(snap / "workspace", dest / "work")
         hashes = {
-            str(p.relative_to(snap)): hashlib.sha256(p.read_bytes()).hexdigest()
+            p.relative_to(snap).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in snap.rglob("*")
             if p.is_file()
         }
@@ -692,7 +698,7 @@ def resume(sid, note="", model="", effort=""):
             raise ValueError("该会话正在运行或暂停中")
         if m["archived"] or not m["thread"] or not (d / "work").is_dir():
             raise ValueError("需要未归档的会话、原工作目录和有效的 Codex 记录")
-        task = resume_goal((d / "goal.md").read_text(), m)
+        task = resume_goal((d / "goal.md").read_text(encoding="utf-8"), m)
         return launch(
             d,
             m,
@@ -735,7 +741,7 @@ def stop(sid=None):
             if m["turns"][-1]["status"] == "pausing":
                 continue
             try:
-                os.killpg(proc.pid, signal.SIGINT)
+                stop_group(proc, interrupt=True)
             except ProcessLookupError:
                 continue
             m["turns"][-1]["status"] = "pausing"
@@ -750,9 +756,7 @@ def recover():
             continue
         t = metadata(d)["turns"][-1]
         if t["status"] in ("running", "pausing"):
-            try:
-                os.kill(t["pid"], 0)
-            except (KeyError, ProcessLookupError):
+            if not t.get("pid") or not process_exists(t["pid"]):
                 finish(d, "interrupted")
             else:
                 raise RuntimeError(f"仍有研究进程 {t['pid']}，请先结束该进程")

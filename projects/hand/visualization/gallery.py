@@ -30,10 +30,17 @@ ROLES = ("rotation", "area", "duration", "latest")
 def load_bytes(path, limit):
     if path.parent.is_symlink():
         raise ValueError("linked directory")
-    with os.fdopen(
-        os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb"
-    ) as f:
+    if os.name == "nt":
+        if path.is_symlink() or path.parent.is_junction():
+            raise OSError("linked trace")
+        before = path.lstat()
+        fd = os.open(path, os.O_RDONLY | os.O_BINARY)
+    else:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as f:
         info = os.fstat(f.fileno())
+        if os.name == "nt" and not os.path.samestat(info, before):
+            raise ValueError("trace changed")
         if (
             not stat.S_ISREG(info.st_mode)
             or info.st_nlink != 1

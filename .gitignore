@@ -30,3 +30,8 @@ node_modules/
 /research/hand/paper/*.aux
 /research/hand/paper/*.out
 /research/hand/paper/*.toc
+
+# Python distributions
+/dist/
+/build/
+*.egg-info/

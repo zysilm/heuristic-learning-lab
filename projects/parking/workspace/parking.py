@@ -12,6 +12,7 @@ from math import sin, cos, tan, pi
 DT, LIMIT = .1, 450
 STEER, RATE = math.radians(35), math.radians(45)
 WB, OFFSET, HALF, WIDTH = 2.7, 1.35, 2.3, .92
+TARGET_GAP = 0.30  # Soft preference in metres, never a collision threshold.
 
 
 def scenario(seed):
@@ -42,7 +43,37 @@ def clearance(p, cars):
         sep = max(abs(dx)-HALF-a, abs(dy)-WIDTH-b,
                   abs(dx*c+dy*s)-HALF-a, abs(dy*c-dx*s)-WIDTH-b)
         gap = min(gap,sep)
-    return gap
+    # Round-off in the axis projections must not turn touching into separation.
+    return 0. if abs(gap) <= 1e-12 else gap
+
+
+def body_metrics(p, cars):
+    """Nearest vehicle gap and outermost body y at a collision-free pose."""
+    X, Y, c, s, a, b = bounds(p)
+    outer = Y + b
+    gap = math.inf
+    for left, low, right, high in cars:
+        # A separating axis often gives the exact answer for parallel cars.
+        dx = max(left - X - a, X - a - right, 0.)
+        dy = max(low - Y - b, Y - b - high, 0.)
+        lower = math.hypot(dx, dy)
+        if lower >= gap:
+            continue
+        if s == 0:
+            gap = lower
+            continue
+        # For disjoint rectangles a closest pair includes a corner of one
+        # rectangle and its projection onto the other (including endpoints).
+        for u in (-HALF, HALF):
+            for v in (-WIDTH, WIDTH):
+                x, y = X + c*u - s*v, Y + s*u + c*v
+                gap = min(gap, math.hypot(max(left-x, x-right, 0.),
+                                          max(low-y, y-high, 0.)))
+        for x in (left-X, right-X):
+            for y in (low-Y, high-Y):
+                gap = min(gap, math.hypot(max(abs(c*x+s*y)-HALF, 0.),
+                                          max(abs(c*y-s*x)-WIDTH, 0.)))
+    return gap, outer
 
 
 def advance(p, distance, d, v):
@@ -80,13 +111,25 @@ class Env:
 
     def reset(self,seed):
         L,x,y,h = scenario(seed)
+        return self.reset_pose(L, x, y, h)
+
+    def reset_pose(self, L, x, y, h):
         self.length = L
         self.cars = geometry(L)
         self.state = (L+x,y,h,0.,0.)
         self.steps = self.hold = self.shifts = self.direction = 0
         self.effort = 0.
+        self.min_gap_m, self.start_outer_m = body_metrics(self.state, self.cars)
+        self.peak_outer_m = self.start_outer_m
+        self.close_cost_s = 0.
         self.status = 'running'
         return self.observe()
+
+    def quality(self):
+        extra = self.peak_outer_m - self.start_outer_m
+        return dict(min_gap_m=self.min_gap_m, peak_outer_m=self.peak_outer_m,
+                    extra_width_m=extra, close_cost_s=self.close_cost_s,
+                    maneuver_cost=self.close_cost_s + extra)
 
     def observe(self):
         return dict(state=self.state, cars=self.cars, slot=(0.,0.,self.length,2.5),
@@ -119,6 +162,12 @@ class Env:
         if not swept(p,distance,d,self.cars):
             self.status = 'collision'
         else:
+            mid = advance(p, distance/2, d, 0)
+            gap, outer = body_metrics(mid, self.cars)
+            end_gap, end_outer = body_metrics(self.state, self.cars)
+            self.min_gap_m = min(self.min_gap_m, gap, end_gap)
+            self.peak_outer_m = max(self.peak_outer_m, outer, end_outer)
+            self.close_cost_s += DT * max(0., 1 - gap/TARGET_GAP)**2
             self.hold = self.hold+1 if parked(self.state,self.length) else 0
             if self.hold>=5:
                 self.status = 'success'
@@ -146,7 +195,7 @@ def episode(controller,seed,trace=None):
             json.dump(dict(length=e.length,frames=frames,status=e.status),f)
         os.replace(f.name,path)
     return dict(seed=seed,status=e.status,steps=e.steps,shifts=e.shifts,
-                effort=e.effort/max(1,e.steps),end=e.state)
+                effort=e.effort/max(1,e.steps),end=e.state, **e.quality())
 
 
 def summary(rows):
@@ -158,7 +207,23 @@ def summary(rows):
     return dict(n=n,wins=k,rate=p,wilson95=[max(0,center-radius),min(1,center+radius)],
                 outcomes={s:sum(r['status']==s for r in rows) for s in sorted({r['status'] for r in rows})},
                 **{key:statistics.mean(r[key] for r in wins) if k else None
-                   for key in ('effort','shifts','steps')})
+                   for key in ('min_gap_m','peak_outer_m','extra_width_m',
+                               'close_cost_s','maneuver_cost','effort','shifts','steps')})
+
+
+def best_candidates(results):
+    """Return all tied winners from summaries with byte counts on a common batch."""
+    if not results or len({r['n'] for r in results}) != 1:
+        raise ValueError('Expected results from the same nonempty batch')
+    top = max(r['wins'] for r in results)
+    if not top:
+        return []
+    eligible = [r for r in results if r['wins'] and
+                200 * (top - r['wins']) <= r['n']]
+    def key(r):
+        return r['maneuver_cost'], r['effort'], r['shifts'], r['bytes']
+    best = min(map(key, eligible))
+    return [r for r in eligible if key(r) == best]
 
 
 def batch(factory,seeds):

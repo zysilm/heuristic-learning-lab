@@ -213,9 +213,9 @@ function renderer(scene) {
 }
 
 async function setup() {
-  const [scene, policies] = await Promise.all([
+  const [scene, policy] = await Promise.all([
     request("./scene"),
-    request("./policies"),
+    request("./policy"),
   ]);
   const draw = renderer(scene),
     initial = decode(scene.pose),
@@ -225,22 +225,8 @@ async function setup() {
     timestamp,
     position = 0,
     animation;
-  const params = new URLSearchParams(location.search);
-  const requested = params.get("session");
-  const selected = () => policies.find((x) => x.id === $("policy").value);
-  for (const p of policies)
-    $("policy").add(
-      new Option(
-        p.id === "rest" || p.id === "selected" ? p.name : p.name + " · " + p.id,
-        p.id,
-      ),
-    );
-  $("policy").value =
-    requested && policies.some((p) => p.id === requested)
-      ? requested
-      : policies[0].id === "selected"
-        ? "selected"
-        : "rest";
+  $("identity").textContent =
+    policy.size + " bytes · SHA-256 " + policy.sha.slice(0, 16);
   const sliders = limits.map(([name, min, max, value, unit], i) => {
     const label = document.createElement("label"),
       output = document.createElement("output"),
@@ -283,14 +269,7 @@ async function setup() {
       stride - 7,
     );
     draw(initial);
-    const p = selected();
-    $("identity").textContent =
-      p.size + " bytes · SHA-256 " + p.sha.slice(0, 16);
-    statusLine(
-      p.id === "rest"
-        ? "Example selected. Choose a saved controller to test a session."
-        : "Ready to simulate up to 60 seconds.",
-    );
+    statusLine("Ready to simulate up to 60 seconds.");
   }
   function seek() {
     const index = Math.min(+$("time").max, Math.floor(position));
@@ -323,7 +302,6 @@ async function setup() {
     position = +$("time").value;
     seek();
   };
-  $("policy").onchange = preview;
   $("seed").oninput = preview;
   $("random").onclick = () => {
     for (const { slider } of sliders)
@@ -338,13 +316,11 @@ async function setup() {
     $("controls").disabled = true;
     statusLine("Simulating 60 seconds in MuJoCo…");
     try {
-      const p = selected(),
-        result = await request("./simulate", {
-          pose: pose(),
-          seed: +$("seed").value,
-          session: p.id,
-          sha: p.sha,
-        });
+      const result = await request("./simulate", {
+        pose: pose(),
+        seed: +$("seed").value,
+        sha: policy.sha,
+      });
       const m = result.metrics;
       frames = decode(result.frames);
       $("time").max = frames.length / stride - 1;
@@ -373,10 +349,5 @@ async function setup() {
   };
   $("controls").disabled = false;
   preview();
-  if (requested && requested !== selected().id)
-    statusLine(
-      "No frozen policy for this session yet. Showing the relaxed hand example.",
-      true,
-    );
 }
 setup().catch((err) => statusLine(err.message, true));

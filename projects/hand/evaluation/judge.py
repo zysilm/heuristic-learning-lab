@@ -53,6 +53,8 @@ sys.stdout.buffer.write(result.tobytes())
 
 
 def generate(source, eye):
+    if sys.platform != "darwin":
+        raise RuntimeError("Sandboxed controller execution requires macOS.")
     # No pickle, shared paths, user environment or sibling observations.
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
         run = subprocess.run(

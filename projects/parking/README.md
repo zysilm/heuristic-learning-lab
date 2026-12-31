@@ -1,6 +1,8 @@
 # Autonomous Parallel Parking
 
-Park a simulated car between two stationary vehicles from a randomized starting pose. The controller gets 45 seconds. Reliability on unseen cases comes first, followed by program size, smoothness and direction changes.
+Park a simulated car between two stationary vehicles from a randomized starting pose. The controller gets 45 seconds. Any contact with the curb or a parked car immediately fails the episode. Reliability on unseen cases comes first. At similar success rates, prefer a lower maneuver cost, smoother control, fewer direction changes and finally fewer source bytes.
+
+The maneuver cost balances two goals. Keep a 30 cm margin from parked cars where possible and limit the extra road width occupied by the entire vehicle relative to its starting pose. These soft preferences apply only to successful trials. The 30 cm target and the weighting in [TASK.md](workspace/TASK.md) are simulation assumptions.
 
 HL Lab supplies [the research goal](GOAL.md) separately and copies only [workspace](workspace/) into each new session. All scenarios are generated locally. No downloads, demonstrations, reference controllers or preset test seeds are needed. The simulator requires Python 3.10 or later and uses the standard library.
 
@@ -23,7 +25,7 @@ MASTER=$(python3 -c 'import secrets; print(secrets.randbits(128))')
 python3 -I -B evaluation/check.py "$WORK_DIR/freeze/nominal" --seed "$MASTER" --count 1000
 ```
 
-Generate the private master seed after freezing candidates. Reuse it for all candidates in the comparison. The evaluator draws successive 64-bit seeds with `random.Random(MASTER).getrandbits(64)`, using one generator per batch. Save the master seed, per-episode JSON lines and final summary outside the research directory. Compare summaries using the task's 0.5 percentage point tolerance.
+Generate the private master seed after freezing candidates. Reuse it for all candidates in the comparison. The evaluator draws successive 64-bit seeds with `random.Random(MASTER).getrandbits(64)`, using one generator per batch. Save the master seed, per-episode JSON lines and final summary outside the research directory. Pass the final summary lines as parsed dictionaries to `parking.best_candidates` for the task's 0.5 percentage point tolerance and quality ranking.
 
 The evaluator advances the original project simulator and sends observations to a fresh policy subprocess per episode. The five-second wall-clock limit includes startup. Use the same computer and Python version across candidates. Python isolated mode and subprocesses alone do not sandbox code. For untrusted submissions, use an offline environment without sensitive files, with read-only evaluation files and limits on CPU, memory and processes.
 
@@ -39,7 +41,7 @@ The renderer reads only trajectory data and atomically publishes `parking.mp4` a
 
 ## Try a saved policy
 
-Open **Playground** in a session, choose a round and confirm project trust. HL Lab supplies the session's original simulator and the selected submission. Without a saved policy you can still inspect the scene.
+Open **Playground** in a session, choose a round and confirm project trust. HL Lab supplies the session's original simulator and the selected submission. The launch button appears after a completed round saves a submission. Only sessions with multiple eligible rounds show a selector.
 
 1. Load a seed from 0 to 4294967295. Try 7 first. **Reset** restores the last loaded scene.
 2. Drag the blue car or adjust space length, rear axle position and heading. Manual trials allow headings up to ±90°, offsets from −8 to +12 m relative to the front of the space and curb distances up to 12 m. The minimum distance depends on heading. A warning identifies poses outside the evaluation distribution.

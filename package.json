@@ -2,7 +2,7 @@
   "name": "hl-lab",
   "private": true,
   "scripts": {
-    "build": "esbuild src/ui/main.tsx --bundle --minify --outfile=src/dist/app.js --target=es2021",
+    "build": "esbuild src/ui/main.tsx --bundle --loader:.svg=dataurl --minify --outfile=src/dist/app.js --target=es2021",
     "check": "tsc --noEmit --jsx react-jsx --moduleResolution bundler --module esnext --target es2022 --skipLibCheck src/ui/main.tsx"
   },
   "dependencies": {

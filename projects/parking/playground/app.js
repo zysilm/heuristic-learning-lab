@@ -105,6 +105,7 @@ function preview() {
   $("result").textContent =
     "Drag the car or use the sliders. Reset restores the loaded scene.";
   $("edit").hidden = true;
+  $("quality").hidden = true;
   canvas.classList.add("editable");
   $("error").hidden = true;
   sliders[2].slider.min = min;
@@ -325,6 +326,16 @@ $("run").onclick = async () => {
       ((frames.length - 1) / 10).toFixed(1) +
       " s · Direction changes: " +
       frames.at(-1)[5];
+    const q = result.quality;
+    $("quality").hidden = status !== "success";
+    if (status === "success") {
+      $("quality").textContent = [
+        "Closest car gap " + q.min_gap_m.toFixed(3) + " m",
+        "Peak road width " + q.peak_outer_m.toFixed(2) + " m",
+        "Extra width " + q.extra_width_m.toFixed(2) + " m",
+        "Maneuver cost " + q.maneuver_cost.toFixed(3) + " (lower is better)",
+      ].join(" · ");
+    }
     $("edit").hidden = false;
     i = 0;
     $("seek").max = frames.length - 1;

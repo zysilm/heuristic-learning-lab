@@ -295,11 +295,17 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error": str(e)}, 400)
 
 
-def serve():
-    with ThreadingHTTPServer(("127.0.0.1", 8765), Handler) as server:
+def serve(port=8765, *, browser=False):
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
         lab.recover()
         lab.index()
-        print("HL Lab http://127.0.0.1:8765", flush=True)
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"HL Lab  {url}", flush=True)
+        print(f"Workspace  {lab.HOME}  ·  Ctrl+C to stop", flush=True)
+        if browser:
+            import webbrowser
+            import threading
+            threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
         try:
             server.serve_forever()
         finally:

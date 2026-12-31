@@ -81,7 +81,6 @@ button:disabled,
 fieldset:disabled {
   opacity: 0.55;
 }
-#policy,
 #seed,
 #run {
   display: block;

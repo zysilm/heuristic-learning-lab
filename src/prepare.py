@@ -5,12 +5,35 @@ import shutil
 import subprocess
 import sys
 import tomllib
+import tempfile
+from pathlib import Path
 
-from .runtime import ID, PROJECTS, ROOT, check_assets, read_project
+from .runtime import ID, INSTALLED, PROJECTS, ROOT, check_assets, read_project
+
+
+def install_projects(project):
+    """Populate only missing built-ins. An upgrade never replaces user files."""
+    bundled = ROOT / "projects"
+    PROJECTS.mkdir(parents=True, exist_ok=True)
+    for source in sorted(bundled.iterdir()):
+        if not source.is_dir() or (project and source.name != project):
+            continue
+        dest = PROJECTS / source.name
+        if dest.exists() or dest.is_symlink():
+            continue
+        with tempfile.TemporaryDirectory(dir=PROJECTS.parent) as tmp:
+            stage = Path(tmp) / source.name
+            shutil.copytree(source, stage, ignore=shutil.ignore_patterns("__pycache__"))
+            stage.rename(dest)
+        print(f"Installed {source.name} at {dest}", flush=True)
 
 
 def prepare(project=None):
-    config = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    if project and not ID.fullmatch(project):
+        raise ValueError("Invalid project ID")
+    if INSTALLED:
+        install_projects(project)
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     trusted = config.get("tool", {}).get("hl-lab", {}).get("auto_prepare", [])
     if project:
         entries = [PROJECTS / project]
@@ -20,13 +43,23 @@ def prepare(project=None):
             key=lambda path: (path.name not in trusted, path.name),
         )
     for p in entries:
+        if p.is_symlink() or not p.is_dir():
+            raise ValueError(f"Unknown or linked project: {p.name}")
         meta = read_project(p)
         script = p / "prepare.py"
         if script.is_symlink():
             raise ValueError("Linked installer")
         if script.is_file():
-            if not project and p.name not in trusted:
-                print(f"Review {script}, then run ./hl setup {p.name}")
+            reviewed = p.name in trusted
+            if INSTALLED and reviewed:
+                original = ROOT / "projects" / p.name / "prepare.py"
+                reviewed = (
+                    original.is_file() and script.read_bytes() == original.read_bytes()
+                )
+            if not project and not reviewed:
+                print(
+                    f"Review {script}, then run {'hl' if INSTALLED else './hl'} setup {p.name}"
+                )
                 continue
             subprocess.run([sys.executable, "-B", str(script)], cwd=p, check=True)
         elif meta["template"] in trusted and p.name != meta["template"]:

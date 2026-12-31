@@ -22,7 +22,9 @@ def server_command():
     home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
     cfg = home / "config.toml"
     if cfg.exists():
-        for name in tomllib.loads(cfg.read_text()).get("mcp_servers", {}):
+        for name in tomllib.loads(cfg.read_text(encoding="utf-8")).get(
+            "mcp_servers", {}
+        ):
             cmd += ["-c", f"mcp_servers.{name}.enabled=false"]
     return cmd + [
         "-c",
@@ -236,8 +238,13 @@ class Server:
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     with subprocess.Popen(
-        server_command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+        server_command(),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
     ) as process:
         client = Server(process)
         try:

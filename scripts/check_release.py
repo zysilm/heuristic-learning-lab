@@ -1,0 +1,174 @@
+"""Install the wheel in a disposable tool home. Never use live research data."""
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from urllib.request import urlopen
+from zipfile import ZipFile
+
+
+def check(directory, wheel):
+    env = dict(
+        os.environ,
+        UV_TOOL_DIR=str(directory / "tools"),
+        UV_TOOL_BIN_DIR=str(directory / "bin"),
+        PYTHONUTF8="1",
+    )
+    env.pop("VIRTUAL_ENV", None)
+    app = directory / "bin" / ("hl.exe" if os.name == "nt" else "hl")
+    python = (
+        directory
+        / "tools/hl-lab"
+        / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    )
+    subprocess.run(
+        ["uv", "tool", "install", "--python", "3.12", wheel],
+        env=env,
+        cwd=directory,
+        check=True,
+        timeout=300,
+    )
+    # Use the package interpreter, no source imports or global Codex account.
+    env.update(
+        HOME=str(directory),
+        USERPROFILE=str(directory),
+        CODEX_HOME=str(directory / "codex"),
+    )
+
+    def run(*cmd, cwd=directory, ok=True):
+        result = subprocess.run(
+            cmd,
+            cwd=cwd,
+            env=env,
+            timeout=300,
+            text=True,
+            encoding="utf-8",
+            capture_output=True,
+        )
+        if ok and result.returncode:
+            raise RuntimeError(f"{cmd} failed\n{result.stdout}\n{result.stderr}")
+        return result
+
+    home = directory / ".hl-lab"
+    assert "HL Lab" in run(app, "--version").stdout
+    before = run(app, "--no-browser", ok=False)
+    assert before.returncode and "hl setup" in before.stderr
+    run(app, "setup", "parking")
+    parking = home / "projects/parking"
+    hand = home / "projects/hand"
+    assert parking.is_dir() and not hand.exists()
+    sentinel = home / "data/user-note"
+    sentinel.parent.mkdir(exist_ok=True)
+    sentinel.write_text("keep")
+    for _ in range(2):
+        result = run(app, "setup", ok=False)
+        if result.returncode:
+            raise RuntimeError(result.stdout + result.stderr)
+    assert sentinel.read_text() == "keep"
+    assert (hand / "workspace/plant/scene.mjb").stat().st_size
+    run(
+        python,
+        "-B",
+        "-c",
+        "from arena import world; import numpy as np\nwith world(1,seed=1) as w: w.step(np.zeros((1,22)))",
+        cwd=hand / "workspace",
+    )
+    test = directory / "case"
+    test.mkdir()
+    rows = run(python, "-B", parking / "workspace/parking.py", "--seed", "7", cwd=test)
+    assert json.loads(rows.stdout.splitlines()[0])["status"] == "timeout"
+    (test / "nominal").mkdir()
+    (test / "nominal/policy.py").write_text("def act(obs): return (0,0)")
+    checked = run(
+        python,
+        "-IB",
+        parking / "evaluation/check.py",
+        test / "nominal",
+        "--seed",
+        "7",
+        "--count",
+        "1",
+    )
+    assert json.loads(checked.stdout.splitlines()[0])["status"] == "timeout"
+    if not shutil.which("ffmpeg"):
+        from imageio_ffmpeg import get_ffmpeg_exe
+
+        target = directory / "bin" / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+        shutil.copy(get_ffmpeg_exe(), target)
+        env["PATH"] = str(target.parent) + os.pathsep + env["PATH"]
+    run(python, "-IB", parking / "visualization/render.py", test, test / "output")
+    assert (test / "output/parking.mp4").stat().st_size > 2000
+
+    with subprocess.Popen(
+        [app, "--port", "0", "--no-browser"],
+        cwd=directory,
+        env=env,
+        text=True,
+        encoding="utf-8",
+        stdout=subprocess.PIPE,
+    ) as proc:
+        try:
+            line = proc.stdout.readline()
+            assert line.startswith("HL Lab  http://127.0.0.1:"), line
+            url = line.split()[-1]
+
+            def get(path):
+                with urlopen(url + path, timeout=8) as response:
+                    return response.read()
+
+            assert b"app.js" in get("")
+            assert get("app.js") and get("app.css")
+            assert json.loads(get("api/sessions")) == []
+            projects = json.loads(get("api/projects"))
+            assert {p["id"] for p in projects} == {"hand", "parking"}
+            assert all(p["renderer"] and p["playground"] for p in projects)
+            conflict = run(
+                app, "--port", url.split(":")[-1].rstrip("/"), "--no-browser", ok=False
+            )
+            assert conflict.returncode and "busy" in conflict.stderr, conflict.stderr
+            if "--browser" in sys.argv:
+                from playwright.sync_api import sync_playwright
+
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch(channel="chrome", headless=True)
+                    page = browser.new_page()
+                    page.set_default_timeout(12000)
+                    errors = []
+                    page.on("pageerror", lambda e: errors.append(str(e)))
+                    page.goto(url)
+                    page.get_by_text(
+                        "Autonomous Parallel Parking", exact=True
+                    ).first.click()
+                    page.get_by_role("button", name="New project", exact=True).click()
+                    for option in ("visualization", "playground"):
+                        assert (
+                            page.locator(f"select[name={option}]").input_value()
+                            == "required"
+                        )
+                    assert not errors, errors
+                    browser.close()
+        finally:
+            if os.name == "nt":
+                subprocess.run(["taskkill.exe", "/F", "/T", "/PID", str(proc.pid)])
+            else:
+                proc.terminate()
+            proc.wait(timeout=10)
+    print("Release smoke test passed", flush=True)
+
+
+if __name__ == "__main__":
+    (wheel,) = Path("dist").resolve().glob("*.whl")
+    with ZipFile(wheel) as archive:
+        files = set(archive.namelist())
+        assert "hl_lab/bundle/.agents/skills/create-project/SKILL.md" in files
+        assert "hl_lab/bundle/schemas/presentation.json" in files
+        assert all(
+            "/data/" not in f and not f.endswith((".mjb", ".db", ".npz", ".pyc"))
+            for f in files
+        )
+    with tempfile.TemporaryDirectory() as tmp:
+        check(Path(tmp).resolve(), wheel)
