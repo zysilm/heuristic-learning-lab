@@ -1,0 +1,171 @@
+.hlrp {
+  color: #24364b;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  container-type: inline-size;
+}
+.hlrp-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.hlrp-cell {
+  position: relative;
+  background: #102e47;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.hlrp-cell video {
+  width: 100%;
+  height: clamp(125px, 29cqw, 246px);
+  display: block;
+  object-fit: cover;
+}
+.hlrp-cell span,
+.hlrp-cell small {
+  position: absolute;
+  background: #061b32ad;
+  color: white;
+  font-size: 12px;
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 5px;
+}
+.hlrp-cell span {
+  top: 9px;
+  left: 9px;
+}
+.hlrp-cell small {
+  right: 9px;
+  bottom: 9px;
+}
+.hlrp i {
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.hlrp-controls,
+.hlrp-tools,
+.hlrp-tools div,
+.hlrp-tools span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.hlrp-controls {
+  padding: 12px 0;
+  flex-wrap: nowrap;
+}
+.hlrp button {
+  padding: 0;
+  min-width: 24px;
+  width: 24px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.hlrp button.hlrp-toggle {
+  background: #007f70;
+  color: white;
+  width: 30px;
+  min-width: 30px;
+  border-radius: 50%;
+}
+.hlrp button:disabled {
+  opacity: 0.5;
+}
+.hlrp button:hover {
+  opacity: 0.8;
+}
+.hlrp input[type="range"] {
+  accent-color: #007f70;
+  cursor: pointer;
+  flex: 1;
+  min-width: 35px;
+  width: 0;
+  margin: 0 6px 0 0;
+}
+.hlrp select {
+  background: white;
+  border: 1px solid #dfe5e9;
+  font: inherit;
+  color: #25364d;
+  cursor: pointer;
+  border-radius: 6px;
+  font-size: 12px;
+  padding: 4px 6px;
+  max-width: 100%;
+  width: auto;
+  height: 30px;
+}
+.hlrp output,
+.hlrp-tools span {
+  font-size: 12px;
+  white-space: nowrap;
+  gap: 5px;
+}
+.hlrp-plot {
+  border-top: 1px solid #dfe5e9;
+  padding-top: 12px;
+}
+.hlrp-tools div {
+  margin-left: auto;
+}
+.hlrp-graph {
+  position: relative;
+  margin: 6px 6px 0 34px;
+  font-size: 11px;
+  color: #62738a;
+}
+.hlrp-graph svg {
+  height: 96px;
+  width: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+  overflow: visible;
+}
+.hlrp-graph aside,
+.hlrp-graph footer {
+  display: flex;
+  justify-content: space-between;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.hlrp-graph aside {
+  position: absolute;
+  inset: 2px calc(100% + 6px) auto auto;
+  flex-direction: column;
+  text-align: right;
+  height: 92px;
+  width: 34px;
+  line-height: 12px;
+}
+@container (max-width:440px) {
+  .hlrp-controls {
+    gap: 4px;
+  }
+  .hlrp-tools div {
+    margin: 0;
+  }
+  .hlrp-cell span {
+    top: 5px;
+    left: 5px;
+    font-size: 10px;
+  }
+  .hlrp-cell video {
+    object-fit: contain;
+  }
+}

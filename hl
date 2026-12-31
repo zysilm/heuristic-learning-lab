@@ -1,0 +1,23 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+export PYTHONDONTWRITEBYTECODE=1
+case "${1:-dashboard}" in
+setup)
+    uv sync --locked --python 3.12
+    npm ci --no-audit --no-fund
+    npm run build
+    if [ "${2:-}" != "--minimal" ]; then .venv/bin/python -m projects.hand.assets; fi
+    ;;
+assets) shift; exec .venv/bin/python -m projects.hand.assets "$@" ;;
+dashboard)
+    if [ ! -x .venv/bin/python ] || [ ! -f src/dist/app.js ] || [ ! -f src/dist/app.css ]; then
+        echo "请先运行 ./hl setup" >&2
+        exit 1
+    fi
+    exec .venv/bin/python -m src ;;
+hand) shift; exec .venv/bin/python -m projects.hand.evaluation "$@" ;;
+judge) shift; exec .venv/bin/python -m projects.hand.evaluation.judge "$@" ;;
+index) exec .venv/bin/python -c 'from src.runtime import index;print(len(index()),"sessions")' ;;
+*) echo "usage: ./hl [setup [--minimal]|assets [--docs]|dashboard|hand|judge|index]"; exit 1 ;;
+esac
