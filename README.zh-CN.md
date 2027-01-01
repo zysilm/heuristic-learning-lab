@@ -16,15 +16,15 @@
   <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
 </p>
 
-HL Lab 是一个在本机运行的实验平台。你给出目标，AI 在独立工作区里编写策略、运行仿真，再根据结果修改代码。HL Lab 记录实验过程，按轮保存提交的策略，让你随时回看、比较，或从已有成果继续研究。
+HL Lab 是一个在本机运行的实验平台。你给出目标，AI 在独立工作区里编写策略、运行仿真，再根据结果修改代码。HL Lab 记录实验过程，保存每个提交的策略版本，让你随时回看、比较，或从已有成果继续研究。
 
-仓库自带两组可以直接试玩的实验。每轮都有回放、研究记录和可运行的策略。试玩无需写代码，也无需登录 Codex。
+仓库自带两组可以直接试玩的实验。无需写代码或登录 Codex，就能运行策略、观看回放、查看研究记录。
 
-**灵巧手转笔 · 第 3 轮**　随机落笔后，Dex5-S 接住笔，转满 60 秒。两段演示均为交互试验台实录，已加速播放。
+**灵巧手转笔**　随机落笔后，Dex5-S 接住笔，转满 60 秒。
 
 <p align="center"><img src=".github/readme/pen-spinning.webp" width="920" alt="在交互试验台点击 Randomize 和 Run drop，放大并拖动视角，查看灵巧手接笔后持续转动的过程"></p>
 
-**自动侧方停车 · 第 2 轮**　先随机两次，再试两个超出常规评测范围的起点。−68° 时车头对准前车车尾，+62° 时车尾对准后车车头。看看同一套策略怎样调整方向、倒入车位。
+**自动侧方停车**　先随机两次，再试两个超出常规评测范围的起点。−68° 时车头对准前车车尾，+62° 时车尾对准后车车头。看看同一套策略怎样调整方向、倒入车位。
 
 <p align="center"><img src=".github/readme/parallel-parking.webp" width="920" alt="在交互试验台随机生成两个起点，再拖动蓝车、调整朝向，观察四次自动泊车和油门、刹车、转向变化"></p>
 
@@ -45,8 +45,8 @@ cd heuristic-learning-lab
 
 | 安装命令 | 安装内容 |
 | --- | --- |
-| `./hl setup dex5s_pen_spinning` | 灵巧手转笔 · MuJoCo、Dex5-S 模型和 3 轮内置实验 |
-| `./hl setup chrono_parallel_parking` | 自动侧方停车 · Chrono 车辆仿真、3D 查看器和 2 轮内置实验 |
+| `./hl setup dex5s_pen_spinning` | 灵巧手转笔 · MuJoCo、Dex5-S 模型和 3 个策略版本 |
+| `./hl setup chrono_parallel_parking` | 自动侧方停车 · Chrono 车辆仿真、3D 查看器和 2 个策略版本 |
 | `./hl setup dexwriting_penmanship` | 桌面拾笔与书写 · 实验性 MuJoCo 环境，无内置会话 |
 | `./hl setup all` | 一次安装以上全部环境 |
 
@@ -65,6 +65,8 @@ cd heuristic-learning-lab
 点击侧栏的 **中文** 切换语言。① 选择 [Dex5-S 灵巧手转笔](projects/dex5s_pen_spinning/README.md)，② 打开已有的 **Sustained Horizontal Pen Spinning** 会话。概览会自动播放回放。
 
 ![在侧栏选择转笔项目，再点击下方标有 3 轮的会话](docs/img/open-session-zh.png)
+
+这次转笔实验共进行了三轮，每轮都保存了一版策略。你可以在同样的落笔条件下比较这三个版本。
 
 进入 **交互试验台**，确认代码可信后点击 **信任项目并打开**。策略会以你的本机权限运行。
 

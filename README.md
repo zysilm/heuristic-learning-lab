@@ -16,15 +16,15 @@ Set a goal, let an AI agent experiment in simulation, and test each round’s co
   <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
 </p>
 
-HL Lab is a local platform for running AI experiments. You set the goal. An agent writes a controller, runs simulations and uses the results to revise its code in a dedicated workspace. HL Lab records the work and saves each round’s submission so you can replay trials, compare controllers and continue an experiment where it left off.
+HL Lab is a local platform for running AI experiments. You set the goal. An agent writes a controller, runs simulations and uses the results to revise its code in a dedicated workspace. HL Lab records the work and saves each controller version so you can replay trials, compare controllers and continue an experiment where it left off.
 
-Try both included experiments in your browser. Each round comes with a replay, a research log and a controller you can run without writing code or signing in to Codex.
+Try both included experiments in your browser. You can run the controllers, watch replays and read the research logs without writing code or signing in to Codex.
 
-**Dex5-S Pen Spinning · Round 3** — The hand catches a random drop and keeps the pen spinning for 60 seconds. Both demos use accelerated Playground footage.
+**Dex5-S Pen Spinning** — The hand catches a random drop and keeps the pen spinning for 60 seconds.
 
 <p align="center"><img src=".github/readme/pen-spinning.webp" width="920" alt="A Playground user clicks Randomize and Run drop, then zooms in and rotates the view as the hand catches and spins the pen"></p>
 
-**Chrono Parallel Parking · Round 2** — Watch the same controller park from two random starts, then from two angles outside the standard test range. At −68° the nose points toward the car ahead. At +62° the tail points toward the car behind.
+**Chrono Parallel Parking** — Watch the same controller park from two random starts, then from two angles outside the standard test range. At −68° the nose points toward the car ahead. At +62° the tail points toward the car behind.
 
 <p align="center"><img src=".github/readme/parallel-parking.webp" width="920" alt="Four parking trials in Playground showing how to randomize the start, drag the blue car and change its heading, with live steering, throttle and brake indicators"></p>
 
@@ -45,8 +45,8 @@ Run one command from the table. Start with the first row to try pen spinning. Yo
 
 | Setup command | What it installs |
 | --- | --- |
-| `./hl setup dex5s_pen_spinning` | Pen spinning · MuJoCo, the Dex5-S hand and all 3 rounds of the included experiment |
-| `./hl setup chrono_parallel_parking` | Parallel parking · Chrono vehicle simulation, the 3D viewer and both rounds of the included experiment |
+| `./hl setup dex5s_pen_spinning` | Pen spinning · MuJoCo, the Dex5-S hand and 3 saved controllers |
+| `./hl setup chrono_parallel_parking` | Parallel parking · Chrono vehicle simulation, the 3D viewer and 2 saved controllers |
 | `./hl setup dexwriting_penmanship` | Pen pickup and handwriting · Experimental MuJoCo environment with no included session |
 | `./hl setup all` | All environments above |
 
@@ -65,6 +65,8 @@ The local dashboard opens in your browser. To return later, run the same command
 ① Select [Dex5-S Pen Spinning](projects/dex5s_pen_spinning/README.md) in the sidebar. ② Open **Sustained Horizontal Pen Spinning**. The replay starts automatically.
 
 ![Select the pen-spinning project, then open the included three-round session](docs/img/open-session-en.png)
+
+The pen-spinning experiment ran for three rounds. Each round saved a version of the controller that you can test in **Playground**.
 
 Open **Playground**. Click **Trust project and open** only for code you trust. Controllers run with your local permissions.
 
