@@ -61,7 +61,9 @@ def check(directory, wheel):
     chrono = home / "projects/chrono_parallel_parking"
     hand = home / "projects/dex5s_pen_spinning"
     assert hand.is_dir() and not chrono.exists()
-    sentinel = home / "data/user-note"
+    (saved,) = (home / "data/sessions" / hand.name).iterdir()
+    assert not (home / "data/sessions" / chrono.name).exists()
+    sentinel = saved / "work/user-note"
     sentinel.parent.mkdir(exist_ok=True)
     sentinel.write_text("keep")
     for _ in range(2):
@@ -88,7 +90,8 @@ def check(directory, wheel):
     assert (writing / "evaluation/judge.py").is_file()
     assert not (writing / "workspace/judge.py").exists()
     # Add the parking fixture for browser checks without downloading PyChrono.
-    run(python, "-c", "from hl_lab.prepare import install_projects; install_projects('chrono_parallel_parking')")
+    run(python, "-c", "from hl_lab.prepare import install_projects, restore_sessions; "
+        "install_projects('chrono_parallel_parking'); restore_sessions('chrono_parallel_parking')")
     assert (chrono / "visualization/film.html").is_file()
     assert not (chrono / "workspace/chrono.ready").exists()
     run(
@@ -149,7 +152,14 @@ def check(directory, wheel):
 
             assert b"app.js" in get("")
             assert get("app.js") and get("app.css")
-            assert json.loads(get("api/sessions")) == []
+            sessions = json.loads(get("api/sessions"))
+            assert len(sessions) == 2
+            assert {s["project"]: len(s["turns"]) for s in sessions} == {hand.name: 3, chrono.name: 2}
+            for session in sessions:
+                root = home / "data/sessions" / session["project"] / session["id"]
+                for i in range(1, len(session["turns"]) + 1):
+                    with ZipFile(root / "turns" / f"{i:04d}" / "artifact.zip") as submission:
+                        assert submission.read("policy.py")
             projects = json.loads(get("api/projects"))
             assert {p["id"] for p in projects} == {"dex5s_pen_spinning", "chrono_parallel_parking", writing.name}
             assert all(p["renderer"] and p["playground"] for p in projects)
@@ -193,6 +203,10 @@ if __name__ == "__main__":
         files = set(archive.namelist())
         assert "hl_lab/bundle/.agents/skills/create-project/SKILL.md" in files
         assert "hl_lab/bundle/schemas/presentation.json" in files
+        assert {f for f in files if f.startswith("hl_lab/bundle/sessions/") and not f.endswith("/")} == {
+            "hl_lab/bundle/sessions/dex5s_pen_spinning/20270101-015726-7f2628.zip",
+            "hl_lab/bundle/sessions/chrono_parallel_parking/20270101-030714-487edc.zip",
+        }
         writing = "hl_lab/bundle/projects/panda_allegro_handwriting/"
         assert writing + "workspace/target.png" in files
         for name in ("kai.png", "han.png", "latin.png", "cells.json"):

@@ -1,16 +1,27 @@
 # HL Lab
 
-HL Lab lets AI agents improve controllers through repeated simulation. Test dexterous pen spinning and automated parking (ADAS), compare saved controllers in your browser and continue experiments with Codex.
+Heuristic Learning Lab is a local workspace for AI experiments in simulation. Replay a Dex5-S hand spinning a pen, try parallel parking in Project Chrono, and compare the controllers that each round produced. The package includes both experiments, their videos and five saved policies.
 
-Install the Codex CLI, sign in and put FFmpeg and curl on your PATH. Choose one setup command.
+## Install
 
-- `hl setup dex5s_pen_spinning` for Dex5-S robotic hand simulation with MuJoCo
-- `hl setup panda_allegro_handwriting` for Panda + Allegro handwriting with MuJoCo
-- `hl setup chrono_parallel_parking` for vehicle dynamics and driving simulation with Project Chrono
-- `hl setup all` for all simulation environments
+Install [uv](https://docs.astral.sh/uv/), curl and FFmpeg with libx264. Run these commands in a terminal to start with pen spinning.
 
-Run `hl` to open the dashboard at http://127.0.0.1:8765.
+```sh
+uv tool install --python 3.12 hl-lab
+hl setup dex5s_pen_spinning
+hl
+```
 
-Playground and evaluation run policies with your local permissions. Linux and Windows support for the dashboard and simulations is experimental. Run only trusted projects. Research uses your Codex allowance.
+The dashboard opens in your browser. Run `hl` again to return. Your projects and sessions live in `~/.hl-lab/`. Repeating setup preserves existing sessions.
 
-[Source and usage](https://github.com/zysilm/heuristic-learning-lab)
+## Add environments
+
+- `hl setup chrono_parallel_parking` installs the vehicle simulator, viewer and two rounds of parking research. Allow several GB of disk space. Install micromamba first on platforms other than Apple Silicon Macs.
+- `hl setup panda_allegro_handwriting` installs the experimental MuJoCo handwriting task without a prebuilt controller.
+- `hl setup all` prepares all three environments.
+
+Setup downloads additional simulator assets. Linux and Windows support is experimental. Review projects and policies before running them with your local permissions.
+
+Watching replays and trying saved policies require no Codex account. To start or resume research, install the Codex CLI and sign in. Research uses your Codex allowance.
+
+[Source, demos and usage](https://github.com/zysilm/heuristic-learning-lab)

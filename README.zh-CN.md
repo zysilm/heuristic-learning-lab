@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  <img alt="本地网页" src="https://img.shields.io/badge/dashboard-local-24292f">
-  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776ab">
+  <a href="https://github.com/zysilm/heuristic-learning-lab/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/zysilm/heuristic-learning-lab/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://www.python.org/downloads/"><img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-3776ab"></a>
   <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
 </p>
 
@@ -31,6 +31,10 @@ HL Lab 是一个在本机运行的实验平台。你给出目标，AI 在独立�
 <p align="center"><img src=".github/readme/parallel-parking.webp" width="920" alt="在交互试验台随机生成一个起点，再拖动蓝车、调整朝向，观察三次自动泊车和油门、刹车、转向变化"></p>
 
 ## 快速开始
+
+### 从源码在本机运行
+
+首次执行 `./hl setup` 会在仓库中创建 Python 虚拟环境、构建网页并安装所选模拟器。项目和实验数据都保存在本地仓库中。
 
 先安装 Git、[uv](https://docs.astral.sh/uv/)、[Node.js 和 npm](https://nodejs.org/)、curl 和支持 libx264 的 [FFmpeg](https://ffmpeg.org/)。在 Windows PowerShell 中，将 `./hl` 换成 `.\hl.cmd`。
 

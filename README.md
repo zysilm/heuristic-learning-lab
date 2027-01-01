@@ -13,8 +13,8 @@ Set a goal, let an AI agent experiment in simulation, and test each round’s co
 </p>
 
 <p align="center">
-  <img alt="Local dashboard" src="https://img.shields.io/badge/dashboard-local-24292f">
-  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776ab">
+  <a href="https://github.com/zysilm/heuristic-learning-lab/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/zysilm/heuristic-learning-lab/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://www.python.org/downloads/"><img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-3776ab"></a>
   <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
 </p>
 
@@ -31,6 +31,10 @@ Try both included experiments in your browser. You can run the controllers, watc
 <p align="center"><img src=".github/readme/parallel-parking.webp" width="920" alt="Three parking trials in Playground showing how to randomize the start, drag the blue car and change its heading, with live steering, throttle and brake indicators"></p>
 
 ## Quick start
+
+### Run locally from source
+
+The first `./hl setup` creates a Python virtual environment in the checkout, builds the dashboard and installs the selected simulator. Your projects and experiment data stay in this directory.
 
 Install Git, [uv](https://docs.astral.sh/uv/), [Node.js with npm](https://nodejs.org/), curl and [FFmpeg](https://ffmpeg.org/) with libx264. In Windows PowerShell, use `.\hl.cmd` in place of `./hl`.
 

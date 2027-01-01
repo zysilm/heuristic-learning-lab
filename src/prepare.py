@@ -119,10 +119,12 @@ def prepare(group):
 def restore_sessions(project):
     from .session_pack import restore
 
-    for archive in sorted((HOME / "sessions" / project).glob("*.zip")):
-        dest = restore(archive, DATA)
-        if dest:
-            print(f"Restored session {dest.name} at {dest}")
+    # Restore local exports first. Existing session IDs always win.
+    for root in dict.fromkeys((HOME, ROOT)):
+        for archive in sorted((root / "sessions" / project).glob("*.zip")):
+            dest = restore(archive, DATA)
+            if dest:
+                print(f"Restored session {dest.name} at {dest}")
 
 
 def main():

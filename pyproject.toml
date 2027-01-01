@@ -36,6 +36,9 @@ only-include = [
     "src", "schemas", ".agents/skills/create-project",
     "projects/dex5s_pen_spinning", "projects/chrono_parallel_parking",
     "projects/panda_allegro_handwriting",
+    # Only the reviewed public sessions. Never publish other local exports.
+    "sessions/dex5s_pen_spinning/20270101-015726-7f2628.zip",
+    "sessions/chrono_parallel_parking/20270101-030714-487edc.zip",
 ]
 exclude = [
     "**/__pycache__", "**/*.pyc", "**/.DS_Store", "**/.hl-preview",
@@ -49,6 +52,7 @@ exclude = [
 "src" = "hl_lab"
 "schemas" = "hl_lab/bundle/schemas"
 "projects" = "hl_lab/bundle/projects"
+"sessions" = "hl_lab/bundle/sessions"
 ".agents" = "hl_lab/bundle/.agents"
 
 [tool.hatch.build.targets.wheel.force-include]
