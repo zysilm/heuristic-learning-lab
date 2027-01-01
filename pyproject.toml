@@ -1,7 +1,7 @@
 [project]
 name = "hl-lab"
 version = "0.1.0"
-description = "Run local experiments with Codex, replay simulations and compare submissions."
+description = "A heuristic learning lab for improving controllers in simulation, from dexterous pen spinning to automated parking (ADAS)."
 readme = "docs/package.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -13,12 +13,12 @@ dependencies = [
 # Each environment group names the reviewed project installers it needs.
 [tool.hl-lab.groups]
 dex5s_pen_spinning = ["dex5s_pen_spinning"]
-dexwriting_penmanship = ["dexwriting_penmanship"]
+panda_allegro_handwriting = ["panda_allegro_handwriting"]
 chrono_parallel_parking = ["chrono_parallel_parking"]
 
 [tool.hl-lab.group_descriptions]
 dex5s_pen_spinning = "Dex5-S robotic hand simulation with MuJoCo"
-dexwriting_penmanship = "DexWriting tabletop handwriting with MuJoCo"
+panda_allegro_handwriting = "Panda + Allegro robotic handwriting with MuJoCo"
 chrono_parallel_parking = "Vehicle dynamics and driving simulation with Project Chrono"
 
 [build-system]
@@ -34,12 +34,14 @@ Repository = "https://github.com/zysilm/heuristic-learning-lab"
 [tool.hatch.build]
 only-include = [
     "src", "schemas", ".agents/skills/create-project",
-    "projects/dex5s_pen_spinning", "projects/dexwriting_penmanship", "projects/chrono_parallel_parking",
+    "projects/dex5s_pen_spinning", "projects/chrono_parallel_parking",
+    "projects/panda_allegro_handwriting",
 ]
 exclude = [
     "**/__pycache__", "**/*.pyc", "**/.DS_Store", "**/.hl-preview",
     "projects/chrono_parallel_parking/workspace/chrono.ready", "projects/dex5s_pen_spinning/workspace/plant",
-    "projects/dexwriting_penmanship/workspace/dex_hand/ur5e", "projects/dexwriting_penmanship/playground/*.ttf", "projects/*/tests", "**/test_*.py",
+    "projects/panda_allegro_handwriting/workspace/robot/assets", "projects/panda_allegro_handwriting/playground/*.ttf",
+    "projects/*/tests", "**/test_*.py",
     "src/ui", "src/dist",
 ]
 

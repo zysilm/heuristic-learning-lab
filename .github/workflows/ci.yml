@@ -45,7 +45,7 @@ jobs:
           npm run build
       - name: Build distributions
         run: uv build
-      - name: Verify installed CLI, both projects and browser
+      - name: Verify installed CLI, built-in projects and browser
         run: uv run --no-project --with playwright --with imageio-ffmpeg python -B scripts/check_release.py --browser
       - name: Exercise sessions, snapshots and simulators
         run: |
@@ -58,6 +58,7 @@ jobs:
         if: runner.os == 'macOS' && runner.arch == 'ARM64'
         run: |
           uv run --no-sync python -B -m src.prepare all
+          uv run --no-sync python -B -m unittest discover -s projects/panda_allegro_handwriting/tests
           cd projects/chrono_parallel_parking
           ../../.venv/bin/python -B workspace/run.py tests/test_chrono.py
       - name: Check policy execution

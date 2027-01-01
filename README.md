@@ -49,7 +49,7 @@ Run one command from the table. Start with the first row to try pen spinning. Yo
 | --- | --- |
 | `./hl setup dex5s_pen_spinning` | Pen spinning · MuJoCo, the Dex5-S hand and 3 saved controllers |
 | `./hl setup chrono_parallel_parking` | Parallel parking · Chrono vehicle simulation, the 3D viewer and 2 saved controllers |
-| `./hl setup dexwriting_penmanship` | Pen pickup and handwriting · Experimental MuJoCo environment with no included session |
+| `./hl setup panda_allegro_handwriting` | [Panda + Allegro handwriting](projects/panda_allegro_handwriting/) · Experimental MuJoCo environment with no included session |
 | `./hl setup all` | All environments above |
 
 [Chrono](projects/chrono_parallel_parking/README.md#setup) needs several GB of disk space. On platforms other than Apple Silicon Macs, install micromamba first.

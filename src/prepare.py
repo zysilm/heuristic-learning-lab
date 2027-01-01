@@ -49,7 +49,7 @@ def resolve_group(name):
     if name == "all":
         return list(dict.fromkeys(p for members in groups.values() for p in members))
     # Older checkouts and archived workspaces still mention the short group names.
-    name = {"dex5s": "dex5s_pen_spinning", "handwriting": "dexwriting_penmanship",
+    name = {"dex5s": "dex5s_pen_spinning", "handwriting": "panda_allegro_handwriting",
             "chrono": "chrono_parallel_parking"}.get(name, name)
     if name in groups:
         return groups[name]

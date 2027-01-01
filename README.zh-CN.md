@@ -49,7 +49,7 @@ cd heuristic-learning-lab
 | --- | --- |
 | `./hl setup dex5s_pen_spinning` | 灵巧手转笔 · MuJoCo、Dex5-S 模型和 3 个策略版本 |
 | `./hl setup chrono_parallel_parking` | 自动侧方停车 · Chrono 车辆仿真、3D 查看器和 2 个策略版本 |
-| `./hl setup dexwriting_penmanship` | 桌面拾笔与书写 · 实验性 MuJoCo 环境，无内置会话 |
+| `./hl setup panda_allegro_handwriting` | [Panda + Allegro 桌面拾笔与书写](projects/panda_allegro_handwriting/) · 实验性 MuJoCo 环境，无内置会话 |
 | `./hl setup all` | 一次安装以上全部环境 |
 
 [Chrono](projects/chrono_parallel_parking/README.md#setup) 需要几 GB 磁盘空间。除 Apple 芯片的 Mac 外，其他平台需先安装 micromamba。

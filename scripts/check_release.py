@@ -78,6 +78,15 @@ def check(directory, wheel):
         cwd=hand / "workspace",
     )
     assert not chrono.exists()
+    writing = home / "projects/panda_allegro_handwriting"
+    run(app, "setup", writing.name)
+    run(
+        python, "-B", "-c",
+        "from arena import World; w=World(seed=7); w.step([0.0]*23); w.finish()",
+        cwd=writing / "workspace",
+    )
+    assert (writing / "evaluation/hanzi_medians.json").is_file()
+    assert not (writing / "workspace/hanzi_medians.json").exists()
     # Add the parking fixture for browser checks without downloading PyChrono.
     run(python, "-c", "from hl_lab.prepare import install_projects; install_projects('chrono_parallel_parking')")
     assert (chrono / "visualization/film.html").is_file()
@@ -142,7 +151,7 @@ def check(directory, wheel):
             assert get("app.js") and get("app.css")
             assert json.loads(get("api/sessions")) == []
             projects = json.loads(get("api/projects"))
-            assert {p["id"] for p in projects} == {"dex5s_pen_spinning", "chrono_parallel_parking"}
+            assert {p["id"] for p in projects} == {"dex5s_pen_spinning", "chrono_parallel_parking", writing.name}
             assert all(p["renderer"] and p["playground"] for p in projects)
             conflict = run(
                 app, "--port", url.split(":")[-1].rstrip("/"), "--no-browser", ok=False
@@ -184,11 +193,13 @@ if __name__ == "__main__":
         files = set(archive.namelist())
         assert "hl_lab/bundle/.agents/skills/create-project/SKILL.md" in files
         assert "hl_lab/bundle/schemas/presentation.json" in files
-        writing = "hl_lab/bundle/projects/dexwriting_penmanship/"
+        writing = "hl_lab/bundle/projects/panda_allegro_handwriting/"
         assert writing + "workspace/target.png" in files
         assert not any(f.startswith(writing) and f.endswith(".ttf") for f in files)
-        assert writing + "workspace/dex_hand/dex_hand_noarm.skn" in files
-        assert not any(f.startswith(writing + "workspace/dex_hand/ur5e/") for f in files)
+        assert writing + "workspace/robot/panda_allegro_pbds.xml" in files
+        assert writing + "evaluation/hanzi_medians.json" in files
+        assert writing + "workspace/quality.py" in files
+        assert not any(f.startswith(writing + "workspace/robot/assets/") for f in files)
         assert all(
             "/data/" not in f
             and not f.endswith((".mjb", ".db", ".npz", ".pyc", ".ready"))
