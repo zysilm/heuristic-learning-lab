@@ -66,8 +66,28 @@ def _read_submission(folder):
 def _targets(count):
     """Choose fresh strings after submission, with no characters from the fixed sheet."""
     rng = secrets.SystemRandom()
-    return ["".join(rng.sample(HAN if i % 2 == 0 else string.ascii_letters, 3))
-            for i in range(count)]
+    texts = []
+    for i in range(count):
+        pair = i // 2
+        if pair % 2:
+            if i % 2:
+                text = rng.choice(("Little", "Blue", "Green", "Quiet", "Bright")) + " " + rng.choice(
+                    ("River", "Bird", "Moon", "Sky", "Stars", "Forest"))
+            else:
+                text = rng.choice(("春风", "明月", "白云", "星光", "小雨")) + rng.choice(
+                    ("入梦", "满天", "过山", "如画", "映水"))
+        else:
+            alphabet = string.ascii_letters if i % 2 else HAN
+            length = (3, 5, 8, 12) if i % 2 else (2, 3, 5, 6)
+            text = "".join(rng.choices(alphabet, k=length[(pair // 2) % 4]))
+        texts.append(text)
+    return texts
+
+
+def _style(seed):
+    # Stroke width is in the font's high-resolution pixels, before downsampling.
+    rng = random.Random(f"style:{seed}")
+    return dict(size=rng.choice((.8, 1., 1.1)), stroke=rng.choice((0, 0, 2, 4)))
 
 
 def _offset(seed):
@@ -75,9 +95,9 @@ def _offset(seed):
     return rng.randint(-15, 15), rng.randint(-15, 15)
 
 
-def _translated_sheet(text, dx, dy):
+def _translated_sheet(text, dx, dy, **style):
     from playground.server import sheet
-    target, cells = sheet(text)
+    target, cells = sheet(text, **style)
     height, width = target.shape
     y, x = np.where(target < 255)
     if not (0 <= x.min() + dx <= x.max() + dx < width
@@ -95,13 +115,14 @@ def trial(args):
     target = cells = None
     offset = _offset(seed) if text else (0, 0)
     if text:
-        target, cells = _translated_sheet(text, *offset)
+        target, cells = _translated_sheet(text, *offset, **_style(seed))
     try:
         result = run(source, seed, target=target, cells=cells)
     except (RuntimeError, ValueError, TimeoutError) as exc:
         # Keep malformed or slow submissions in the denominator.
         result = dict(success=False, score=0., reason="invalid", error=str(exc))
-    return dict(seed=seed, target=text or "新年好", offset_px=offset, **result)
+    return dict(seed=seed, target=text or "新年好", offset_px=offset,
+                style=_style(seed) if text else None, **result)
 
 
 def evaluate(folder, trials=OFFICIAL, workers=1, *, generalization=False):
@@ -127,7 +148,8 @@ def evaluate(folder, trials=OFFICIAL, workers=1, *, generalization=False):
     seeds = secrets.SystemRandom().sample(range(2**32), trials)
     offsets = [_offset(s) if generalization else (0, 0) for s in seeds]
     _write(run_dir / "inputs.json", dict(files=manifest, seeds=seeds, targets=texts,
-                                         offsets_px=offsets))
+                                         offsets_px=offsets,
+                                         styles=[_style(s) if generalization else None for s in seeds]))
     print(run_dir, file=sys.stderr, flush=True)
     with ProcessPoolExecutor(max_workers=min(trials, workers)) as pool:
         rows = []

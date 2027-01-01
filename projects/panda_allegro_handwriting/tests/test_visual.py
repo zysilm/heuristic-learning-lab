@@ -24,8 +24,8 @@ import render
 
 def motion(seed, steps=32):
     world = arena.World(seed)
-    action = np.zeros(23)
-    action[6] = 0.01
+    action = world.home.copy()
+    action[6] += 0.01
     for _ in range(steps):
         world.step(action)
     return world
@@ -80,7 +80,7 @@ class Capture(unittest.TestCase):
         self.live.mkdir()
         idle = arena.World()
         for _ in range(25):
-            idle.step(np.zeros(23))
+            idle.step(idle.home)
         idle.finish()
         self.assertFalse(list(self.live.iterdir()))
         with ThreadPoolExecutor(2) as pool:
@@ -100,7 +100,7 @@ class Capture(unittest.TestCase):
     def test_manual_not_published_over_live_and_failure_is_passive(self):
         world = arena.World(record=True)
         for _ in range(5):
-            world.step([0] * 23)
+            world.step(world.home)
         world.preview.save(self.work / "replay.bin")
         rows, _, _ = render.decode((self.work / "replay.bin").read_bytes())
         self.assertAlmostEqual(rows[-1, 0], 0.05)
@@ -169,7 +169,7 @@ class Playground(unittest.TestCase):
             self.assertIn("policy.py", self.request("/policy")["error"])
             (submission / "policy.py").write_text(
                 "def reset(target): pass\ndef act(obs):\n"
-                "    if obs['tick'] < 4: return [0] * 23\n"
+                "    if obs['tick'] < 4: return obs['q']\n"
             )
             sha = self.request("/policy")["sha"]
             self.assertFalse((self.root / "trial.bin").exists())

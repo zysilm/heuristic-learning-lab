@@ -19,7 +19,7 @@ WORK = Path.cwd() / "workspace"
 FONT = HERE / "LXGWWenKaiLite-Regular.ttf"
 
 
-def sheet(text):
+def sheet(text, *, size=1., stroke=0):
     """Keep the original assessment target byte-for-byte when no text was entered."""
     if not isinstance(text, str):
         raise ValueError("Text must be a string.")
@@ -47,18 +47,18 @@ def sheet(text):
         mask = font.getmask(char)
         if not mask.getbbox() or bytes(mask) == missing:
             raise ValueError(f"The installed font has no glyph for {char}.")
-        left, top, right, bottom = font.getbbox(char, anchor="ls")
+        left, top, right, bottom = font.getbbox(char, anchor="ls", stroke_width=stroke)
         glyphs.append((char, cursor - left, cursor, cursor + right - left, top, bottom))
         cursor += right - left + 24
     top = min(g[4] for g in glyphs)
     bottom = max(g[5] for g in glyphs)
     width = glyphs[-1][3]
     height = bottom - top
-    scale = min(0.30, 60 / height, 340 / width)
+    scale = min(0.30 * size, 60 * size / height, 340 / width)
     line = Image.new("L", (width, height), 255)
     draw = ImageDraw.Draw(line)
     for char, x, *_ in glyphs:
-        draw.text((x, -top), char, anchor="ls", fill=0, font=font)
+        draw.text((x, -top), char, anchor="ls", fill=0, font=font, stroke_width=stroke)
     line = line.resize((round(width*scale), round(height*scale)), Image.Resampling.LANCZOS)
     paper = Image.new("L", (400, 300), 255)
     origin = (400 - line.width) // 2

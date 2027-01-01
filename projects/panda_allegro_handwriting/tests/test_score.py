@@ -84,6 +84,16 @@ class Contacts(unittest.TestCase):
             self.assertTrue(self.w.failed)
             self.assertFalse(self.w.ink_points)
 
+    def test_pressure_chatter_and_tapping(self):
+        q = self.w.quality
+        q.pressure = 20.
+        def pressure(interval):
+            line = [(i * .00025, 0., 1., i * interval) for i in range(20)]
+            return q.components(line, 5)["pressure"]
+        self.assertGreater(pressure(.002), pressure(.004))
+        self.assertGreater(pressure(.004), 45)
+        self.assertLess(pressure(.05), 1)
+
     def test_natural_grip_and_retracing(self):
         good = dict(thumb=(.009, 0., -.03), index=(-.009, 0., -.03), middle=(0., .009, -.03))
         bad = dict(index=(.009, 0., .05), ring=(.009, 0., .06))
@@ -92,6 +102,9 @@ class Contacts(unittest.TestCase):
         q = self.w.quality
         q.moves = q.fragments = 1
         line = [(i * .001, 0., 1., i * .002) for i in range(20)]
+        repeated = line + [(x, y, width, time + .04)
+                           for (x, y, width, _), (_, _, _, time) in zip(reversed(line), line)]
+        self.assertGreater(q.components(line, 20)["motion"], q.components(repeated, 20)["motion"])
         self.assertGreater(q.components(line, 20)["motion"], q.components(line, 2)["motion"])
 
 if __name__ == "__main__":

@@ -35,7 +35,7 @@ def act(obs):
     assert tick == obs['tick']
     tick += 1
     if tick <= 3:
-        return np.zeros(23)
+        return obs["q"]
 """
 
 
@@ -82,6 +82,51 @@ class Matching(unittest.TestCase):
                          [True, False, True])
         for bad in (np.zeros_like(exact), np.ones_like(exact), np.flipud(exact)):
             self.assertFalse(any(g["success"] for g in metrics.compare(target, bad)))
+
+    def test_centerline_across_widths(self):
+        center = np.zeros((300, 400), bool)
+        center[150, 100:300] = True
+        edges = np.zeros_like(center)
+        edges[[148, 152], 100:300] = True
+        for width in (1, 2, 3, 5, 7):
+            target = np.full(center.shape, 255, np.uint8)
+            start = 150 - width // 2
+            target[start:start+width, 100:300] = 0
+            def match(mask):
+                return metrics.compare(target, mask, [("一", 0, 400)])[0]
+            line = match(center)
+            self.assertTrue(line["success"])
+            self.assertGreater(line["match"], match(edges)["match"])
+            self.assertFalse(match(np.roll(center, 10, axis=0))["success"])
+
+    def test_filling_cannot_increase_travel_budget(self):
+        target = np.full((300, 400), 255, np.uint8)
+        target[148:153, 100:300] = 0
+        fixture = SimpleNamespace(quality=StubQuality(), ink_points=[(0., .2, 1., .9)],
+                                  lifted=True, held=True, tip_height=.003, failed="", tick=100, dt=.01)
+        with patch.object(metrics, "ink_mask", return_value=target < 128), patch.object(
+            fixture.quality, "components", wraps=fixture.quality.components
+        ) as parts:
+            metrics.score(fixture, target, [("一", 0, 400)])
+            self.assertLessEqual(parts.call_args.args[1], 200)
+
+    def test_public_examples_and_held_out_styles(self):
+        from playground.server import sheet
+        folder = PROJECT / "workspace" / "examples"
+        labels = json.loads((folder / "cells.json").read_text(encoding="utf-8"))
+        from PIL import Image
+        for name, cells in labels.items():
+            im, expected = sheet("Happy New Year" if name == "latin" else "".join(c[0] for c in cells))
+            self.assertEqual(list(map(tuple, cells)), expected)
+            with Image.open(folder / (name + ".png")) as png:
+                np.testing.assert_array_equal(im, np.asarray(png))
+        texts = judge._targets(16)
+        self.assertTrue(any(" " in t for t in texts))
+        self.assertTrue(any(len(t) >= 5 and not t.isascii() for t in texts))
+        for text in texts:
+            for size, stroke in ((.8, 0), (1.1, 4)):
+                im, cells = judge._translated_sheet(text, 15, -15, size=size, stroke=stroke)
+                metrics.validate_target(im, cells)
 
     def test_no_bridges_over_pen_lifts_or_jumps(self):
         mask = metrics.ink_mask([
@@ -202,6 +247,7 @@ def act(obs):
                 report, summary = judge.evaluate(nominal, 2, 1, generalization=True)
             result = json.loads(report.read_text())
             inputs = json.loads((report.parent / "inputs.json").read_text())
+            self.assertEqual(inputs["styles"], [r["style"] for r in result["results"]])
             self.assertEqual(inputs["offsets_px"], [r["offset_px"] for r in result["results"]])
             self.assertEqual(set(summary["groups"]), {"han", "latin"})
             self.assertEqual(summary["invalid"], 0)

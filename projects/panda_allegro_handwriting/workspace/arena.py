@@ -71,7 +71,9 @@ class World:
         self._max_change = S.MAX_ACC * m.opt.timestep
         self._overspeed = np.zeros(23, dtype=int)
         self._last_tau = np.zeros(ARM)
-        self._target = m.key_qpos[0, :23].copy()
+        self.home = m.key_qpos[0, :23].copy()
+        self.home.flags.writeable = False
+        self._target = self.home.copy()
 
         mj.mj_resetDataKeyframe(m, d, 0)
         x, y, yaw = self.pose
@@ -154,22 +156,35 @@ class World:
         mj.mju_rotVecQuat(offset, self.model.site_pos[self._tip], pen[3:])
         return float(pen[2] + offset[2] - S.PAPER_TOP)
 
+    def _advance_reference(self, goal):
+        """Discrete trapezoidal profile with bounded acceleration, including reversals."""
+        dt = self.model.opt.timestep
+        dv = self._max_change
+        error = goal - self._target
+        # Brake to rest in n steps. The distances form an arithmetic series
+        # dt * (n * speed - dv * n * (n - 1) / 2). Invert for the next speed.
+        distance = np.abs(error) / dt
+        n = np.maximum(1, np.ceil((np.sqrt(1 + 8 * distance / dv) - 1) / 2))
+        speed = distance / n + dv * (n - 1) / 2
+        desired = np.sign(error) * np.minimum(speed, self.max_vel)
+        self._ref_vel += np.clip(desired - self._ref_vel, -dv, dv)
+        self._target += dt * self._ref_vel
+        np.clip(self._target, *self._limits, out=self._target)
+
     def step(self, action):
-        """Advance one 10 ms control period, stopping early on failure."""
+        """Track 23 absolute joint angles (rad) for one 10 ms control period."""
         if self.failed or self._closed or self.tick >= MAX_TICKS:
             raise RuntimeError("Episode has ended")
         a = np.asarray(action)
-        if (a.shape != (23,) or a.dtype.kind not in "iuf" or not np.isfinite(a).all()
-                or (a < -1).any() or (a > 1).any()):
-            raise ValueError("Expected 23 finite numbers in [-1, 1]")
-        self.active = self.active or bool(a.any())
+        if a.shape != (23,) or a.dtype.kind not in "iuf" or not np.isfinite(a).all():
+            raise ValueError("Expected 23 finite target joint angles in radians")
+        lo, hi = self._limits
+        if (a < lo).any() or (a > hi).any():
+            raise ValueError("Joint position command outside model limits (rad)")
+        self.active = self.active or not np.array_equal(a, self.home)
         m, d = self.model, self.data
-        desired = a * self.max_vel
         for _ in range(SUBSTEPS):
-            self._ref_vel += np.clip(desired - self._ref_vel, -self._max_change, self._max_change)
-            target = self._target + self._ref_vel * m.opt.timestep
-            np.clip(target, *self._limits, out=self._target)
-            self._ref_vel[target != self._target] = 0.
+            self._advance_reference(a)
             self._integrate()
             if d.warning.number.any() or not np.isfinite(d.qpos).all():
                 self.failed = "Physics warning or nonfinite state"

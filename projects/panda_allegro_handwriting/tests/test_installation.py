@@ -64,7 +64,7 @@ def act(obs):
     assert len(obs["q"]) == len(obs["dq"]) == 23
     assert "torque" not in obs and "seed" not in obs
     if obs["tick"] < 5:
-        return [0.] * 23
+        return obs["q"]
 '''
 result = run(submission, 91)
 assert not result['success'] and result['reason'] == 'no_pickup', result

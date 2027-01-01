@@ -82,7 +82,7 @@ def check(directory, wheel):
     run(app, "setup", writing.name)
     run(
         python, "-B", "-c",
-        "from arena import World; w=World(seed=7); w.step([0.0]*23); w.finish()",
+        "from arena import World; w=World(seed=7); w.step(w.home); w.finish()",
         cwd=writing / "workspace",
     )
     assert (writing / "evaluation/judge.py").is_file()
@@ -195,6 +195,8 @@ if __name__ == "__main__":
         assert "hl_lab/bundle/schemas/presentation.json" in files
         writing = "hl_lab/bundle/projects/panda_allegro_handwriting/"
         assert writing + "workspace/target.png" in files
+        for name in ("kai.png", "han.png", "latin.png", "cells.json"):
+            assert writing + "workspace/examples/" + name in files
         assert not any(f.startswith(writing) and f.endswith(".ttf") for f in files)
         assert writing + "workspace/robot/panda_allegro_pbds.xml" in files
         assert writing + "evaluation/judge.py" in files

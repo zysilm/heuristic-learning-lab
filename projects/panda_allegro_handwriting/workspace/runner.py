@@ -1,6 +1,7 @@
 """One reviewed policy per subprocess. Process separation is not a security sandbox."""
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -69,11 +70,11 @@ def _action(proc, obs):
     try:
         values = json.loads(line)
         if (type(values) is list and len(values) == 23
-                and all(type(v) in (float, int) and -1 <= v <= 1 for v in values)):
+                and all(type(v) in (float, int) and math.isfinite(v) for v in values)):
             return values
-    except (ValueError, RecursionError):
+    except (ValueError, RecursionError, OverflowError):
         pass
-    raise ValueError("act(obs) must return 23 finite numbers in [-1, 1] or None")
+    raise ValueError("act(obs) must return 23 finite joint angles (rad) or None")
 
 
 def run(source, seed, pose=None, *, record=None, timeout=90, target=None, cells=None):

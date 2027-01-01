@@ -8,7 +8,7 @@ copyable = true
 visualization = "required"
 playground = "required"
 required_files = [
-    "target.png", "robot/panda_allegro_pbds.xml",
+    "target.png", "examples/cells.json", "examples/kai.png", "examples/han.png", "examples/latin.png", "robot/panda_allegro_pbds.xml",
     "robot/assets/allegro/base_link.stl",
     "robot/assets/allegro/link_0.0.stl",
     "robot/assets/allegro/link_1.0.stl",

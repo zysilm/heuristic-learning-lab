@@ -59,8 +59,10 @@ function glyphs(
     ...rows.map((g) => {
       const cell = document.createElement("div"),
         value = document.createElement("strong");
-      cell.textContent = g.char + " F1";
-      value.textContent = g.f1 == null ? "—" : (g.f1 * 100).toFixed(1) + "%";
+      const match = g.match ?? g.f1;
+      cell.textContent =
+        g.char + (g.match == null && g.f1 != null ? " F1" : " Shape");
+      value.textContent = match == null ? "—" : (match * 100).toFixed(1) + "%";
       cell.append(value);
       return cell;
     }),

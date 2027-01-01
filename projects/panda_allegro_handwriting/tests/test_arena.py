@@ -69,28 +69,28 @@ class TestArena(unittest.TestCase):
         original = w.observe()["pen"]
         with patch.object(w, "_visible", return_value=False):
             for _ in range(11):
-                obs = w.step(np.zeros(23))
+                obs = w.step(w.home)
                 self.assertEqual(obs["pen_tick"], 0)
                 self.assertEqual(obs["pen"], original)
         for _ in range(10):
-            obs = w.step(np.zeros(23))
+            obs = w.step(w.home)
             self.assertIsNone(obs["pen_tick"])
             self.assertIsNone(obs["pen"])
-        obs = w.step(np.zeros(23))
+        obs = w.step(w.home)
         self.assertEqual(obs["pen_tick"], 20)
         self.assertNotEqual(obs["pen"], original)
 
     def test_action_and_tick_contract(self):
         w = arena.World()
         m, d = w.model, w.data
-        for bad in ([0] * 34, [[0] * 23], [2] * 23, [-2] * 23,
+        for bad in ([0] * 23, [0] * 34, [[0] * 23], [2] * 23, [-2] * 23,
                     ["0"] * 23, [math.nan] * 23, [math.inf] * 23):
             with self.assertRaises(ValueError):
                 w.step(bad)
         self.assertEqual(w.tick, 0)
         target = w._target.copy()
-        action = np.zeros(23)
-        action[6] = 1.
+        action = w.home.copy()
+        action[6] = 1.5
         old = d.qfrc_actuator[:7].copy()
         obs = w.step(action)
         self.assertEqual(obs, w.observe())
@@ -106,6 +106,30 @@ class TestArena(unittest.TestCase):
         w.finish()
         with self.assertRaises(RuntimeError):
             w.step(action)
+
+    def test_position_tracking_and_reversal(self):
+        w = arena.World(7)
+        target = w.home.copy()
+        target[0] += .2
+        target[8] += .05
+        for _ in range(60):
+            w.step(target)
+        np.testing.assert_allclose(w._target, target, atol=1e-12)
+        np.testing.assert_allclose(w._ref_vel, 0., atol=1e-10)
+        self.assertFalse(w.failed)
+        self.assertGreater(w.observe()["q"][0], .15)
+        # Stress the reference generator alone, including abrupt reversals.
+        dt = w.model.opt.timestep
+        for dest, count in [(0, 100), (1, 200), (0, 1800), (1, 1800)]:
+            for _ in range(count):
+                v = w._ref_vel.copy()
+                w._advance_reference(w._limits[dest])
+                self.assertTrue((abs(w._ref_vel - v) <= S.MAX_ACC * dt + 1e-12).all())
+                self.assertTrue((abs(w._ref_vel) <= S.MAX_VEL + 1e-12).all())
+                self.assertTrue((w._target >= w._limits[0]).all())
+                self.assertTrue((w._target <= w._limits[1]).all())
+            if count == 1800:
+                np.testing.assert_allclose(w._target, w._limits[dest], atol=1e-12)
 
     def test_real_contact_materials(self):
         w = arena.World()
@@ -151,7 +175,7 @@ class TestArena(unittest.TestCase):
         a = arena.World(29)
         b = arena.World(29, record=True)
         for _ in range(10):
-            self.assertEqual(a.step(np.zeros(23)), b.step(np.zeros(23)))
+            self.assertEqual(a.step(a.home), b.step(b.home))
         self.assertFalse(a.active or b.active)
         np.testing.assert_array_equal(a.data.qpos, b.data.qpos)
         with tempfile.TemporaryDirectory() as tmp:
@@ -162,11 +186,11 @@ class TestArena(unittest.TestCase):
     def test_full_idle_trial(self):
         w = arena.World(41)
         for _ in range(arena.MAX_TICKS):
-            w.step(np.zeros(23))
+            w.step(w.home)
         self.assertAlmostEqual(w.data.time, 60.)
         self.assertFalse(w.active or w.lifted or w.failed or w.ink_points)
         with self.assertRaises(RuntimeError):
-            w.step(np.zeros(23))
+            w.step(w.home)
 
 
 if __name__ == "__main__":

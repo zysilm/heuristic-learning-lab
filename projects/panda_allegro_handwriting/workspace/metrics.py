@@ -77,6 +77,33 @@ def validate_target(target, cells=None):
     return cells
 
 
+def _center(mask):
+    """Zhang–Suen thinning on a padded cell, keeping isolated dots."""
+    if not mask.any():
+        return mask
+    y, x = np.where(mask)
+    roi = np.s_[y.min():y.max()+1, x.min():x.max()+1]
+    a = np.pad(mask[roi], 1)
+    core = a[1:-1, 1:-1]
+    while True:
+        changed = False
+        for second in (False, True):
+            n, ne, e, se = a[:-2, 1:-1], a[:-2, 2:], a[1:-1, 2:], a[2:, 2:]
+            south, sw, w, nw = a[2:, 1:-1], a[2:, :-2], a[1:-1, :-2], a[:-2, :-2]
+            ring = (n, ne, e, se, south, sw, w, nw)
+            count = sum(ring)
+            starts = sum(~prev & cur for prev, cur in zip((nw,) + ring[:-1], ring))
+            keep = (n & w & (e | south)) if second else (e & south & (n | w))
+            remove = core & (count >= 2) & (count <= 6) & (starts == 1) & ~keep
+            if remove.any():
+                core[remove] = False
+                changed = True
+        if not changed:
+            result = np.zeros_like(mask)
+            result[roi] = core if core.any() else mask[roi]
+            return result
+
+
 def compare(target, ink, cells=None):
     """Per-cell match. Every ink pixel counts, including stray marks in margins."""
     glyphs = []
@@ -86,12 +113,21 @@ def compare(target, ink, cells=None):
         area = np.count_nonzero(expected)
         used = np.count_nonzero(written)
         precision = np.count_nonzero(written & _near(expected)) / used if used else 0.
-        recall = np.count_nonzero(expected & _near(written)) / area
+        center = _center(expected)
+        drawn = _center(written)
+        size = int(center.sum())
+        recall = np.count_nonzero(center & _near(written)) / size
         f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.
+        # Tolerance covers positioning error. Quality separately rewards one
+        # centered pass, even when both edges are within the 2 mm tolerance.
+        alignment = np.count_nonzero(center & written) / size
+        economy = min(1., 1.15 * size / max(1, int(drawn.sum())))
+        match = f1 * (.5 + .25 * alignment + .25 * economy)
         ratio = used / area
         glyphs.append(dict(
             char=char, precision=precision, recall=recall, f1=f1, area_ratio=ratio,
-            success=min(precision, recall) >= .75 and .35 <= ratio <= 2.5,
+            center_pixels=size, alignment=alignment, economy=economy, match=match,
+            success=min(precision, recall) >= .75 and ratio <= 2.5,
         ))
     return glyphs
 
@@ -105,8 +141,10 @@ def score(world, target=None, cells=None):
         target = load_target()
     ink = ink_mask(world.ink_points)
     glyphs = compare(target, ink, cells)
-    components = world.quality.components(world.ink_points, int(ink.sum()))
-    components["image"] = 100 * sum(g["f1"] for g in glyphs) / len(glyphs)
+    # Extra ink from filling an outline must not buy extra travel allowance.
+    budget = min(int(ink.sum()), sum(g["center_pixels"] for g in glyphs))
+    components = world.quality.components(world.ink_points, budget)
+    components["image"] = 100 * sum(g["match"] for g in glyphs) / len(glyphs)
     total = sum(components[k] * w for k, w in WEIGHTS.items()) / 100
     duration = world.tick * world.dt
     pen_up = bool(

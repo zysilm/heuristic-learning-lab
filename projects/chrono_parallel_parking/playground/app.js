@@ -1,6 +1,8 @@
 const $ = (id) => document.getElementById(id),
   canvas = document.querySelector("canvas"),
   rad = Math.PI / 180;
+// Chrono 10.0 Sedan_RackPinion.cpp: 80 mm rack travel / 30 mm pinion radius.
+const pinionLockDegrees = 0.08 / 0.03 / rad;
 const outcomes = {
   overspeed: "Speed limit exceeded",
   error: "Physics error",
@@ -43,6 +45,7 @@ async function api(url, data) {
   return result;
 }
 function pause() {
+  if (raf) drawSteering(steering[i]);
   cancelAnimationFrame(raf);
   raf = 0;
   $("play").textContent = "Play";
@@ -220,9 +223,17 @@ canvas.onwheel = (e) => {
   scene.magnify(-Math.max(-0.2, Math.min(0.2, 0.0015 * e.deltaY)));
   draw();
 };
+function drawSteering(turn) {
+  // Positive steering turns left.
+  $("wheel").style.transform = `rotate(${-pinionLockDegrees * turn}deg)`;
+  const percent = Math.round(Math.abs(turn) * 100);
+  $("steer").textContent = percent
+    ? (turn > 0 ? "L " : "R ") + percent + "%"
+    : "0%";
+}
 function draw() {
   const [, , h, v, d, shifts, hold, gear, gas, brake] = frames[i];
-  const turn = steering[i];
+  drawSteering(steering[i]);
   scene.draw(i, view);
   $("status").textContent = !policy
     ? "Preview only"
@@ -237,15 +248,11 @@ function draw() {
             : "Stopped";
   $("clock").value = (i / 10).toFixed(1) + " s";
   $("seek").value = i;
-  // Positive commands turn left. The icon indicates input, not a measured shaft angle.
-  $("wheel").style.transform = `rotate(${-135 * turn}deg)`;
   $("gear").dataset.reverse = String(gear === -1);
   $("gasFill").style.transform = `scaleY(${gas})`;
   $("brakeFill").style.transform = `scaleY(${brake})`;
-  const percent = Math.round(Math.abs(turn) * 100);
   for (const [key, value] of Object.entries({
     v: (Math.abs(v) < 0.005 ? 0 : v).toFixed(2),
-    steer: percent ? (turn > 0 ? "L " : "R ") + percent + "%" : "0%",
     d: (d / rad).toFixed(1) + "°",
     h: (h / rad).toFixed(1) + "°",
     shifts,
@@ -274,7 +281,12 @@ function play() {
       draw();
     }
     if (i === frames.length - 1) pause();
-    else raf = requestAnimationFrame(tick);
+    else {
+      // Interpolate the dial between 10 Hz samples without changing vehicle data.
+      const fraction = elapsed / 100 - i;
+      drawSteering(steering[i] + fraction * (steering[i + 1] - steering[i]));
+      raf = requestAnimationFrame(tick);
+    }
   }
   raf = requestAnimationFrame(tick);
 }

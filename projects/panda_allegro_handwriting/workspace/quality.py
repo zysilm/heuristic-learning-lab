@@ -123,16 +123,24 @@ class Quality:
         width, _ = S.ink_deposit("pen", self.nib_force, speed)
         world.ink_points.append((float(x), float(y), width, float(d.time)))
 
-    def components(self, points, ink_area):
+    def components(self, points, travel_budget):
         n = len(points)
         if not n:
             return dict(grip=0., pressure=0., motion=0.)
-        # Penalize excessive travel over a small amount of ink and tapping.
-        length = sum(math.hypot(x - px, y - py) * 1000
-                     for (px, py, _, pt), (x, y, _, t) in zip(points, points[1:])
-                     if t - pt <= .00201)
-        efficiency = min(1., 1.5 * ink_area / max(1., length))
-        continuity = min(1., length / (3 * max(1, self.fragments)))
+        # Treat brief, local contact chatter as a single gesture for quality
+        # only. Never bridge these gaps in the physical ink or raw fragments.
+        length = 0.
+        gestures = 1
+        missed = 0
+        for (px, py, _, pt), (x, y, _, t) in zip(points, points[1:]):
+            distance = math.hypot(x - px, y - py) * 1000
+            if (t - pt <= .00201 and distance <= 5.) or (t - pt <= .01601 and distance <= 1.):
+                missed += max(0, round((t - pt) / .002) - 1)
+                length += distance
+            else:
+                gestures += 1
+        efficiency = min(1., 1.5 * travel_budget / max(1., length))
+        continuity = min(1., length / (3 * gestures)) * n / (n + missed)
         smooth = 1 - self.roughness / self.moves if self.moves else 0.
         return dict(grip=100 * self.grip / n,
                     pressure=100 * self.pressure / n * continuity,

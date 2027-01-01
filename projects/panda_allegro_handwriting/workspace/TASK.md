@@ -17,7 +17,7 @@ from metrics import score
 w = World(seed=42)
 obs = w.observe()
 print(JOINTS, obs["pen"])
-obs = w.step([0.0] * 23)
+obs = w.step(w.home)  # 保持初始参考姿态
 w.finish()
 print(score(w))
 ```
@@ -35,10 +35,26 @@ print(score(w))
 仅提交 `freeze/nominal/policy.py`。自包含 Python 3.12 文件，仅允许标准库、NumPy 和 Pillow。可压缩，计入文件全部原始字节。禁止文件读写、联网、启动进程、读取外部状态、反射获取模拟器或在回合间传递信息。不得使用 MuJoCo 作为提交依赖。每回合新进程，墙钟时间限 90 秒，包含初始化、通信及步进。进程隔离仅用于接口管理。
 
 - `reset(target)` 调用一次，接收形状 (300,400) 的 uint8 灰度数组，返回值忽略。白底黑字。
-- `act(obs)` 在每个控制周期开始时调用，返回形状 (23,) 的有限实数数组或列表，各项在 [−1,1] 内。返回 None 可提前结束并按当前状态评估。
+- `act(obs)` 在每个控制周期开始时调用，返回形状 (23,) 的有限实数数组或列表，各项是对应关节的绝对目标角度（rad），须落在模型关节行程内。返回 None 可提前结束并按当前状态评估。
 - 开发时可用 `runner.run(source, seed=42)` 测试同一接口，source 为已审查的提交文件字节。开发时可自行生成额外的灰度目标图，用同一接口传入 `target` 和 `cells`。禁止查看独立验收样本。
 
 开发时用 `runner.run(source, seed=42, target=image, cells=cells)` 评测其他文字。为每个字提供一个 `(标签, 左边界, 右边界)`，按从左到右的顺序连续覆盖全部 400 列，左闭右开，每个区域都要含有目标墨迹。标签和边界仅供评测器使用。策略的输入始终是整张灰度图和公开观测。开发测试请保留未参与调试的目标，分别检查新字符和排版变化。
+
+公开开发图由交互试验台生成，包含 `kai`（重新排版的「新年好」）、`han`（「事事平安」）和 `latin`（Happy New Year）。这些目标用于检查不同粗细和字距下的运笔，不能计作未见文字。只提供目标图和评分分区，无标准轨迹。
+
+```python
+import json
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from runner import run
+
+name = "han"
+cells = json.loads(Path("examples/cells.json").read_text(encoding="utf-8"))[name]
+image = np.array(Image.open(f"examples/{name}.png"))
+source = Path("freeze/nominal/policy.py").read_bytes()
+result = run(source, seed=42, target=image, cells=cells)
+```
 
 `obs` 是普通 Python 字典，只向策略提供以下数据。
 
@@ -52,7 +68,9 @@ print(score(w))
 
 首帧在静置后采样。之后每 10 步采样一次，延迟 2 步送达，两帧之间保留上次结果。距笔中心沿轴正负 60 mm 的两点各须至少有一台相机能看见。位置各轴加独立均匀 ±1 mm 误差，方向各分量加独立均匀 ±0.01 误差后归一化。策略没有触觉、接触力、墨迹、评分或种子输入。
 
-关节按 `arena.JOINTS` 排序。前 7 维控制 Panda，随后依次为 Allegro 食指、中指、无名指和拇指，每指 4 维。动作乘以各关节最大指令速度得到期望速度。前四轴为 2.175 rad/s，后三轴 2.61 rad/s，手指 9.52 rad/s。速度经加速度限制后每 2 ms 积分到位置目标。臂各轴参考加速度上限依次为 15、7.5、10、12.5、15、20、20 rad/s²，手各轴假设为 100 rad/s²。零动作先减速至零再保持目标。臂力矩变化率上限 1000 N·m/s。任一关节实测速度超过指令上限的 1.5 倍，或连续 40 ms 超过 1.1 倍，或超出行程 0.05 rad 以上，均判失败。模型、限制和初始状态见 `dexcraft/scene.py` 和 `arena.py`。
+关节按 `arena.JOINTS` 排序。前 7 维控制 Panda，随后依次为 Allegro 食指、中指、无名指和拇指，每指 4 维。每 10 ms 指定一次绝对目标。保持姿态时重复发送目标角度。全零向量超出本模型的关节行程，会被拒绝。开发时用 `w.home` 查看初始参考角，用 `w.model.jnt_range[:23]` 查看逐轴上下限（含 0.1 rad 规划余量）。`obs["q"]` 是实际测量角，可能与参考不同。
+
+每 2 ms 从上一次参考位置和速度出发，根据剩余角距离和制动距离进行限速、限加速度插值，再经带偏置补偿的有界位置伺服驱动物理关节。目标突变时可能先减速再反向。参考速度上限为前四轴 2.175 rad/s，后三轴 2.61 rad/s，手指 9.52 rad/s。臂各轴参考加速度上限依次为 15、7.5、10、12.5、15、20、20 rad/s²，手各轴假设为 100 rad/s²。臂力矩变化率上限 1000 N·m/s。任一关节实测速度超过参考速度上限的 1.5 倍，或连续 40 ms 超过 1.1 倍，或超出行程 0.05 rad 以上，均判失败。模型、限制和初始状态见 `dexcraft/scene.py` 和 `arena.py`。
 
 ## 验收
 
