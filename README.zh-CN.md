@@ -1,14 +1,13 @@
 <p align="center"><img src="src/ui/logo.svg" width="104" alt="HL Lab"></p>
 <h1 align="center">HL Lab</h1>
 <p align="center"><strong>Heuristic Learning Lab</strong><br>
-你来定研究目标，看 Codex 自主设计实验、分析结果，一轮轮改进方案。</p>
+亲手试试 Codex 写的控制程序，看看它一轮轮改进了什么。</p>
 
 <p align="center">
   <a href="README.md">English</a> ·
-  <a href="#内置实验">内置实验</a> ·
   <a href="#快速开始">快速开始</a> ·
-  <a href="#创建项目">创建项目</a> ·
-  <a href="docs/project-guide.md">开发指南</a>
+  <a href="#试玩内置实验">试玩内置实验</a> ·
+  <a href="#用-codex-做研究">用 Codex 做研究</a>
 </p>
 
 <p align="center">
@@ -17,78 +16,55 @@
   <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
 </p>
 
-灵巧手能接住随机落下的笔，连续转满一分钟吗？汽车能在侧方停车时与前后车保持间距，又尽量少占用旁边的道路吗？机械手能从桌上捡起笔，写出「新年好」吗？HL Lab 让你在本机运行这些实验。从终端启动网页，之后的研究操作都在浏览器中完成。
+HL Lab 自带两个可以直接在浏览器里玩的实验。试试**灵巧手转笔**，看笔从不同角度落下时能转多久。再试试**自动侧方停车**，看车从多远的地方还能停进车位。每轮都有回放、研究记录和可运行的策略。试玩无需写代码，也无需登录 Codex。
 
-- **在交互试验台里试一试**。换个角度落笔，或把车挪得离路缘更远。在同一场景下切换不同轮次的策略，看看它们各自如何应对。
-- **观察实验**。查看 Codex 正在执行的命令，回看仿真过程。
-- **调整目标**。暂停会话，补充新的要求，沿用同一份文件和对话继续研究。
-- **下载策略**。选择已提交成果的轮次，下载当时的程序，配合项目模拟器在本地运行。
-
-<p align="center"><img src=".github/readme/dashboard.png" width="920" alt="HL Lab 会话概览，展示灵巧手转笔第 3 轮回放与研究进展"></p>
-
-## 内置实验
-
-源码仓库附带两份[会话](sessions/)，可以直接查看 **3 轮转笔** 和 **2 轮停车** 的研究过程。书写项目从新工作目录开始。
-
-| 项目 | 研究目标 | 在交互试验台里试一试 |
-| --- | --- | --- |
-| [Dex5-S 灵巧手转笔](projects/dex5s_pen_spinning/README.md) | 用简短的控制程序接住随机落下的笔，持续完成整圈旋转，保持 60 秒。 | 改变释放姿态和相机噪声，转动三维视角观察笔的两端。 |
-| [DexWriting 灵巧手书写](projects/dexwriting_penmanship/README.md) | 空手拾起随机摆放的笔，在固定纸上连续完成三个字。 | 输入一行中英文，自定义目标，逐字比较墨迹。 |
-| [Chrono 自动侧方停车](projects/chrono_parallel_parking/README.md) | 控制 Chrono 轿车无碰撞入位，尽量停在前后车正中间，减少急转和急刹。 | 拖动车辆、调整朝向，在 3D 回放中观察转向、踏板和挡位变化。 |
-
-交互试验台使用会话环境的独立副本，试跑结果不计入独立评测。
+<p align="center"><img src=".github/readme/dashboard.png" width="920" alt="内置转笔实验第 3 轮，左侧是回放，右侧是实验结果"></p>
 
 ## 快速开始
 
-从源码运行 HL Lab。请先安装 Git、[uv](https://docs.astral.sh/uv/)、[Node.js 和 npm](https://nodejs.org/)、curl 和支持 libx264 的 [FFmpeg](https://ffmpeg.org/)。开始研究前，先登录 [Codex CLI](https://developers.openai.com/codex/cli/)。策略以你的本机权限运行，请仅运行可信代码。
+先安装 Git、[uv](https://docs.astral.sh/uv/)、[Node.js 和 npm](https://nodejs.org/)、curl 和支持 libx264 的 [FFmpeg](https://ffmpeg.org/)。在 Windows PowerShell 中，将 `./hl` 换成 `.\hl.cmd`。
+
+先试试转笔。下面的命令会安装模拟器，载入全部 3 轮实验，并打开浏览器。
 
 ```bash
 git clone https://github.com/zysilm/heuristic-learning-lab.git
 cd heuristic-learning-lab
+./hl setup dex5s_pen_spinning
+./hl
 ```
 
-任选一条安装命令。Windows PowerShell 下将 `./hl` 换成 `.\hl.cmd`。
+想先试停车，就把安装命令换成 `./hl setup chrono_parallel_parking`。想装齐三个项目，用 `./hl setup all`。[安装 Chrono](projects/chrono_parallel_parking/README.md#setup) 需要几 GB 磁盘空间，除 Apple 芯片的 Mac 外，其他平台还需先安装 micromamba。
 
-- `./hl setup dex5s_pen_spinning` 配置基于 MuJoCo 的 Dex5-S 灵巧手仿真环境
-- `./hl setup dexwriting_penmanship` 准备基于 MuJoCo 的 DexWriting 书写环境
-- `./hl setup chrono_parallel_parking` 安装用于车辆动力学和驾驶仿真的 Project Chrono 环境
-- `./hl setup all` 安装全部环境
+## 试玩内置实验
 
-运行 `./hl` 启动网页。安装时会自动恢复所选项目附带的会话。浏览文件、播放视频、下载策略和使用交互试验台都无需登录 Codex。
+点击侧栏的 **中文** 切换语言。① 选择 [Dex5-S 灵巧手转笔](projects/dex5s_pen_spinning/README.md)，② 打开已有的 **Sustained Horizontal Pen Spinning** 会话。概览会自动播放回放。
 
-### 接着已有实验继续研究
+![在侧栏选择转笔项目，再点击下方标有 3 轮的会话](docs/img/open-session-zh.png)
 
-打开 **Dex5-S 灵巧手转笔 → Sustained Horizontal Pen Spinning**，在相同落笔条件下切换三轮策略。打开 **Chrono 自动侧方停车**，将车移到离车位更远的地方，比较两轮策略的表现。两份会话共含 12 段视频和 664 个可浏览的文件。在 **研究活动** 中可以逐页查看每轮记录的全部命令、输出和消息。
+进入 **交互试验台**，确认代码可信后点击 **信任项目并打开**。策略会以你的本机权限运行。
 
-点击 **继续研究**，转笔会进入第 4 轮，停车会进入第 3 轮。已有本机 Codex 对话时沿用原对话。首次从克隆恢复时，平台会新建本地对话，使用保存的工作目录、原始目标、历轮要求和各轮最后回复的摘录。原始 Codex 对话仍留在创建者的电脑上。续跑会使用你的 Codex 额度。
+① 在 **提交版本** 中选一轮，② 用 **Azimuth** 调整落笔角度，③ 点击 **Run drop**。用相同的角度和种子试试全部 3 轮，看看哪一轮能转满一分钟。
 
-### 分享会话
+![转笔试验台标出了轮次、落笔姿态和 Run drop 按钮，右侧正在回放第 3 轮](docs/img/spin-zh.png)
 
-在会话停止后运行 `./hl pack <会话 ID>`，生成 `sessions/<项目 ID>/<会话 ID>.zip`。分享前请检查压缩包。包内含原始日志，可能出现本机路径或敏感输出。初始快照、工作文件、每轮提交和视频都会保留。初始资产和冻结提交之外的 NumPy 数组、渲染采样和缓存会省略，部分分析可能需要重新生成输入数据。
+<details>
+<summary>试玩 Chrono 自动侧方停车（2 轮）</summary>
 
-将 ZIP 与项目一起提交。其他人运行 `./hl setup <项目 ID>` 时，会话会解压到 `data/sessions/`。已有相同 ID 就会跳过，重复安装会保留本机进度。需要替换旧导出包时，给 `pack` 加上 `--force`。完整备份请保留本机会话目录。
+打开 [Chrono 自动侧方停车](projects/chrono_parallel_parking/README.md) 的自带会话，进入 **交互试验台**。① 选择第 2 轮，② 拖动蓝车或用滑块调整起始位置，③ 点击 **Run parking trial**。换到第 1 轮后，记得重新设置相同的起点。
 
-### 开始实验
+![停车试验台标出了轮次、起始位置和 Run parking trial 按钮，右侧是蓝车倒入车位的回放](docs/img/parking-zh.png)
 
-启动后会自动打开 [HL Lab](http://127.0.0.1:8765)。加上 `--no-browser` 可只打印网址，用 `--port 8767` 可指定其他端口。
+</details>
 
-项目位于 `projects/`，会话、提交的策略和视频保存在 `data/sessions/`。需要备份实验时，请保留会话目录。单独复制 SQLite 索引无法恢复回放。
+- 在 **会话概览 → 已保存成果** 中选择轮次，点击 **下载 ZIP**，即可拿到该轮的控制程序。
+- 在 **研究活动** 中查看每轮执行的命令和结果，或打开 **文件与代码** 阅读 Codex 写的实验脚本和报告。
 
-1. 选择项目，点击 **新建会话**。填写名称，选择模型和推理强度，点击 **启动 Goal 研究**。
-2. 在 **会话概览** 看回放，在 **研究活动** 查看命令。需要调整目标时，点击 **暂停研究**，再通过 **继续研究** 补充要求。
-3. 有轮次完成并保存成果后，打开 **交互试验台**。检查项目代码并确认信任，有多个可用轮次时可选择其中一轮试跑。
-4. 在 **会话概览** 的 **已保存成果** 中选择轮次并点击 **下载 ZIP**，或在 **研究报告** 中生成报告。
+## 用 Codex 做研究
 
-点击侧栏的 **中文** 切换界面语言。项目指令和已有研究记录保留原文。
+想让 Codex 跑实验时，再登录 [Codex CLI](https://developers.openai.com/codex/cli/)。研究会使用你的 Codex 额度。
 
-## 创建项目
+- 打开任一自带会话，点击 **继续研究**，给 Codex 提个新要求，例如“笔落在指尖附近时，也要让它保持水平旋转”。
+- 想从头挑战 [DexWriting 灵巧手书写](projects/dexwriting_penmanship/README.md)，运行 `./hl setup dexwriting_penmanship`，在项目页点击 **新建会话**。这个项目尚无现成策略，目标是让灵巧手拾笔写出「新年好」。
+- 有其他想法，可以点击 **新建项目** 描述任务，也可以在 Codex 里使用[项目创建技能](.agents/skills/create-project/SKILL.md)。
 
-点击 **新建项目**，填写研究目标，再点击 **使用 Codex 创建项目**。**极简程序** 优先单文件提交，**自由形式** 由项目定义交付格式。视频回放和交互试验台默认开启，可分别关闭。
-
-复杂实验可以先在仓库中使用 Codex 的 [项目创建技能](.agents/skills/create-project/SKILL.md) 讨论方案。
-
-> $create-project 帮我设计一个仓库机器人实验。先讨论仿真环境和成功标准，暂时不写文件。
-
-运行前检查生成的代码。如果项目提供 `prepare.py` 安装脚本，审核后执行 `./hl setup <项目 ID>`。工作区边界、评测与回放接口见 [开发指南](docs/project-guide.md)。
-
-各项目可以独立管理依赖。收录为内置项目前，维护者会检查安装脚本，并评估能否复用已有的仿真环境。
+[内置会话](sessions/) · [分享会话](docs/sessions.md#分享会话) · [项目开发指南](docs/project-guide.md)

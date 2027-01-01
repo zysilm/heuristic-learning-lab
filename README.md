@@ -1,14 +1,13 @@
 <p align="center"><img src="src/ui/logo.svg" width="104" alt="HL Lab"></p>
 <h1 align="center">HL Lab</h1>
 <p align="center"><strong>Heuristic Learning Lab</strong><br>
-Set a research goal. Watch Codex run experiments, learn from the results and refine its approach.</p>
+Try the controllers Codex built. See how they changed from one round to the next.</p>
 
 <p align="center">
   <a href="README.zh-CN.md">简体中文</a> ·
-  <a href="#experiments">Experiments</a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="#create-a-project">Create a project</a> ·
-  <a href="docs/project-guide.md">Developer guide (中文)</a>
+  <a href="#try-the-included-experiments">Try the experiments</a> ·
+  <a href="#research-with-codex">Research with Codex</a>
 </p>
 
 <p align="center">
@@ -17,78 +16,55 @@ Set a research goal. Watch Codex run experiments, learn from the results and ref
   <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
 </p>
 
-Can a robot hand keep a pen spinning for a minute? Can a car parallel park without swinging too far into the road? Can a hand pick up a pen and write 新年好? HL Lab runs these experiments locally with Codex. Start the dashboard from the terminal and do the research in your browser.
+HL Lab comes with two experiments you can try in your browser. Make a robot hand **spin a pen** or see how far from a parking spot a car can start and still **parallel park**. Every round includes a replay, a research log and a controller you can run without writing code or signing in to Codex.
 
-- **Try it in Playground.** Drop the pen at a different angle or move the car farther from the curb. Run the same scenario with policies from different rounds to see what changed.
-- **Watch a run.** Follow Codex's commands and inspect simulation replays as it works.
-- **Change the goal.** Pause a session, add a constraint and resume with the same files and conversation.
-- **Download a policy.** Choose a round and download its saved policy as a ZIP to run locally with the project simulator.
-
-<p align="center"><img src=".github/readme/dashboard-en.png" width="920" alt="HL Lab showing the third round of the Dex5-S experiment and its replay"></p>
-
-## Experiments
-
-The source checkout includes two [sessions](sessions/). Explore **three rounds of pen spinning** and **two rounds of parking** without starting a research job. The handwriting project starts with a fresh workspace.
-
-| Project | Research goal | Try in Playground |
-| --- | --- | --- |
-| [Dex5-S Pen Spinning](projects/dex5s_pen_spinning/README.md) | Catch a randomly dropped pen and sustain full revolutions for 60 seconds with a compact controller. | Change the release pose and camera noise, then orbit the 3D replay to check both ends of the pen. |
-| [DexWriting · Robotic Handwriting](projects/dexwriting_penmanship/README.md) | Pick up a randomly placed pen and write 新年好 on paper in one continuous trial. | Type a short Chinese or English target and compare the ink with each character. |
-| [Chrono Parallel Parking](projects/chrono_parallel_parking/README.md) | Park a Chrono Sedan without contact, leave even gaps and limit sudden acceleration. | Drag the car, change its heading and watch steering, pedals and gear selection in 3D replay. |
-
-Playground runs use a copy of the session environment. They do not count toward independent evaluation.
+<p align="center"><img src=".github/readme/dashboard-en.png" width="920" alt="Round 3 of the built-in pen-spinning experiment, with the replay and results side by side"></p>
 
 ## Quick start
 
-Run HL Lab from a source checkout. Install Git, [uv](https://docs.astral.sh/uv/), [Node.js with npm](https://nodejs.org/), curl and [FFmpeg](https://ffmpeg.org/) with libx264. Sign in to the [Codex CLI](https://developers.openai.com/codex/cli/) before starting research. Only run trusted code. Policies run with your local permissions.
+Install Git, [uv](https://docs.astral.sh/uv/), [Node.js with npm](https://nodejs.org/), curl and [FFmpeg](https://ffmpeg.org/) with libx264. In Windows PowerShell, use `.\hl.cmd` in place of `./hl`.
+
+Start with pen spinning. These commands install the simulator, load all three rounds and open the dashboard.
 
 ```bash
 git clone https://github.com/zysilm/heuristic-learning-lab.git
 cd heuristic-learning-lab
+./hl setup dex5s_pen_spinning
+./hl
 ```
 
-Choose one setup command. In Windows PowerShell, use `.\hl.cmd` in place of `./hl`.
+For parking, replace the setup line with `./hl setup chrono_parallel_parking`. To install all three projects, use `./hl setup all`. [Chrono](projects/chrono_parallel_parking/README.md#setup) needs several GB of disk space. On platforms other than Apple Silicon Macs, install micromamba first.
 
-- `./hl setup dex5s_pen_spinning` sets up Dex5-S robotic hand simulation with MuJoCo.
-- `./hl setup dexwriting_penmanship` installs the arm meshes for DexWriting in MuJoCo.
-- `./hl setup chrono_parallel_parking` installs Project Chrono for vehicle dynamics and driving simulation.
-- `./hl setup all` installs all simulation environments.
+## Try the included experiments
 
-Run `./hl` to open the dashboard. Setup restores the sessions for the projects you selected. You can browse files, play videos, download submissions and try Playground without signing in to Codex.
+① Select [Dex5-S Pen Spinning](projects/dex5s_pen_spinning/README.md) in the sidebar. ② Open **Sustained Horizontal Pen Spinning**. The replay starts automatically.
 
-### Continue a saved experiment
+![Select the pen-spinning project, then open the included three-round session](docs/img/open-session-en.png)
 
-Open **Dex5-S Pen Spinning → Sustained Horizontal Pen Spinning** to compare the three controllers on the same drop. Under **Chrono Parallel Parking**, compare the two controllers by moving the car farther from the slot. The two sessions include 12 videos and 664 browsable files. **Activity** lets you page through all recorded commands, outputs and messages for each round.
+Open **Playground**. Click **Trust project and open** only for code you trust. Controllers run with your local permissions.
 
-Choose **Resume** to start round 4 or round 3 respectively. HL Lab reuses the local Codex thread when available. On a fresh clone it starts a new thread with the saved workspace, original goal, prior round requests and excerpts from the final replies. The original conversation stays on its creator's machine. Resume uses your Codex allowance.
+① Pick a round under **Submission**. ② Adjust the release angle with **Azimuth**. ③ Click **Run drop**. Try all three rounds with the same angle and seed. Which controller keeps the pen spinning for a minute?
 
-### Share a session
+![Pen spinning with the round selector, release settings and Run drop button highlighted beside the round 3 replay](docs/img/spin-en.png)
 
-Run `./hl pack <session-id>` on a stopped session. Review the resulting `sessions/<project-id>/<session-id>.zip` before sharing. It includes the original logs, which may contain local paths or sensitive output, the initial snapshot, working files, submissions and videos. It omits generated NumPy arrays outside the initial assets and frozen submission, render samples and caches. Some analyses may require regenerating their inputs.
+<details>
+<summary>Try Chrono Parallel Parking (2 rounds)</summary>
 
-Commit the ZIP alongside the project. Running `./hl setup <project-id>` restores it under `data/sessions/` only if that session ID is absent. Local progress survives repeated setup. Use `--force` with `pack` to replace an earlier export. Keep the full local session directory for backups.
+Open the included [Chrono Parallel Parking](projects/chrono_parallel_parking/README.md) session and go to **Playground**. ① Choose round 2. ② Drag the blue car or use the sliders to set its starting pose. ③ Click **Run parking trial**. Switch to round 1 and set the same starting pose again to compare.
 
-### Run an experiment
+![Parking with the round selector, starting pose and Run parking trial button highlighted beside a replay of the blue car reversing](docs/img/parking-en.png)
 
-The dashboard opens at [HL Lab](http://127.0.0.1:8765). Add `--no-browser` to print the URL only or `--port 8767` to change the port.
+</details>
 
-Projects live in `projects/`. Back up `data/sessions/` to keep session files, submitted policies and replays. The SQLite index alone cannot restore a session.
+- **Overview → Saved submission → Download ZIP** downloads the selected round’s controller.
+- **Activity** shows the commands and results from each round. **Files & code** opens the scripts and reports Codex wrote.
 
-1. Choose a project and click **New session**. Enter a name, select a model and reasoning effort, then click **Start Goal**.
-2. Watch **Overview** for replays or **Activity** for commands. Use **Pause** and **Resume** to steer the next round.
-3. When a completed round has a saved submission, open **Playground**. Review the project before granting trust. Select a round if several are available, then run a trial.
-4. In **Overview**, select a round under **Saved submission** and click **Download ZIP** or generate a **Report**.
+## Research with Codex
 
-Use **中文** in the sidebar to switch the interface language. Project instructions and existing logs keep their original language.
+To run your own experiments, sign in to the [Codex CLI](https://developers.openai.com/codex/cli/). Research uses your Codex allowance.
 
-## Create a project
+- **Resume** either included session and give Codex a new goal, such as “Keep the pen horizontal even when it lands near the fingertips.”
+- **New session** starts from scratch. Run `./hl setup dexwriting_penmanship` to try [DexWriting · Robotic Handwriting](projects/dexwriting_penmanship/README.md). The challenge is to teach a robot hand to pick up a pen and write 新年好. This project has no prebuilt controller.
+- **New project** lets you describe a different task. You can also use the [project skill](.agents/skills/create-project/SKILL.md) in Codex.
 
-Choose **New project**, describe your research goal and click **Create project with Codex**. **Compact** favors a small self-contained program. **Flexible** lets the project define the submission format. Video replay and Playground are enabled by default.
-
-For a more involved experiment, start with the [project skill](.agents/skills/create-project/SKILL.md) in Codex.
-
-> $create-project Design a warehouse robot experiment. Let's discuss the simulator and how to measure success before writing files.
-
-Review generated code before running it. For projects with a `prepare.py` installer, review the script and run `./hl setup <project-id>`. See the [developer guide](docs/project-guide.md) for workspace boundaries, evaluation and replay interfaces.
-
-Each project can manage its own dependencies. Before including a project in HL Lab, maintainers review its installer and check whether it can reuse an existing simulator environment.
+[Included sessions](sessions/) · [Sharing sessions](docs/sessions.md) · [Project development guide (中文)](docs/project-guide.md)
