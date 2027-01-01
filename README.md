@@ -24,11 +24,11 @@ Try both included experiments in your browser. You can run the controllers, watc
 
 **Dex5-S Pen Spinning** — The hand catches a random drop and keeps the pen spinning for 60 seconds.
 
-<p align="center"><img src=".github/readme/pen-spinning.webp" width="920" alt="A Playground user clicks Randomize and Run drop, then zooms in and rotates the view as the hand catches and spins the pen"></p>
+<p align="center"><img src=".github/readme/pen-spinning.webp" width="920" alt="A Playground user clicks Randomize and Run drop, then watches the hand catch and spin the pen from a fixed angle"></p>
 
-**Chrono Parallel Parking** — Watch the same controller park from two random starts, then from two angles outside the standard test range. At −68° the nose points toward the car ahead. At +62° the tail points toward the car behind.
+**Chrono Parallel Parking** — Watch the same controller park from one random start, then from two angles outside the standard test range. At −68° the nose points toward the car ahead. At +62° the tail points toward the car behind.
 
-<p align="center"><img src=".github/readme/parallel-parking.webp" width="920" alt="Four parking trials in Playground showing how to randomize the start, drag the blue car and change its heading, with live steering, throttle and brake indicators"></p>
+<p align="center"><img src=".github/readme/parallel-parking.webp" width="920" alt="Three parking trials in Playground showing how to randomize the start, drag the blue car and change its heading, with live steering, throttle and brake indicators"></p>
 
 ## Quick start
 

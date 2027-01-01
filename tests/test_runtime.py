@@ -1,3 +1,4 @@
+from contextlib import closing
 import tempfile, unittest, sqlite3
 from pathlib import Path
 from unittest.mock import patch
@@ -8,7 +9,7 @@ class RuntimeTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        base = Path(tmp.name)
+        base = Path(tmp.name).resolve()
         env = patch.multiple(
             r, PROJECTS=base / "projects", DATA=base / "data", processes={}
         )
@@ -47,7 +48,7 @@ class RuntimeTest(unittest.TestCase):
         )
         for _ in range(2):
             self.assertEqual(len(r.index()[0]["events"]), 1)
-        with sqlite3.connect(r.DATA / "hl_lab.db") as db:
+        with closing(sqlite3.connect(r.DATA / "hl_lab.db")) as db:
             self.assertEqual(
                 db.execute("select count(*) from sessions").fetchone()[0], 1
             )

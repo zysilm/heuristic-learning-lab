@@ -11,7 +11,7 @@ class Sessions(unittest.TestCase):
     def setUp(self):
         cache = tempfile.TemporaryDirectory()
         self.addCleanup(cache.cleanup)
-        self.root = Path(cache.name)
+        self.root = Path(cache.name).resolve()
         patched = patch.multiple(
             lab,
             DATA=self.root / "data",

@@ -12,7 +12,7 @@ class TemplateTest(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        base = Path(temp.name)
+        base = Path(temp.name).resolve()
         projects = base / "projects"
         self.enterContext(
             patch.multiple(runtime, PROJECTS=projects, DATA=base / "data")

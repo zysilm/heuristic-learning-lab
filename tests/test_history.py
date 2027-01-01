@@ -16,7 +16,7 @@ class History(unittest.TestCase):
     def setUp(self):
         cache = tempfile.TemporaryDirectory()
         self.addCleanup(cache.cleanup)
-        root = Path(cache.name)
+        root = Path(cache.name).resolve()
         patched = patch.object(runtime, "DATA", root)
         patched.start()
         self.addCleanup(patched.stop)

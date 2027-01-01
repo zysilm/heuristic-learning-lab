@@ -15,7 +15,7 @@ class SessionPack(unittest.TestCase):
     def setUp(self):
         cache = tempfile.TemporaryDirectory()
         self.addCleanup(cache.cleanup)
-        self.root = Path(cache.name)
+        self.root = Path(cache.name).resolve()
         self.session = self.root / "source/demo/sid"
         self.archive = self.root / "sessions/demo/sid.zip"
         self.data = self.root / "clone/data"
@@ -114,13 +114,17 @@ class SessionPack(unittest.TestCase):
     def test_unsafe_archives_leave_no_partial_session(self):
         linked = zipfile.ZipInfo("work/symlink")
         linked.external_attr = (stat.S_IFLNK | 0o777) << 16
+        # On Windows ZipInfo normalizes backslashes in its constructor.
+        # Write the literal malformed member name on every platform.
+        backslash = zipfile.ZipInfo("work/a/b")
+        backslash.filename = "work/a\\b"
         for unsafe in (
             "../escape",
             "/absolute",
             "work/../escape",
             "work/a:b",
             "work/CON",
-            "work/a\\b",
+            backslash,
             "work/a//b",
             linked,
             "initial/new_asset",
