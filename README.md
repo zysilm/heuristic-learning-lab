@@ -1,13 +1,13 @@
 <p align="center"><img src="src/ui/logo.svg" width="104" alt="HL Lab"></p>
 <h1 align="center">HL Lab</h1>
 <p align="center"><strong>Heuristic Learning Lab</strong><br>
-Try the controllers Codex built. See how they changed from one round to the next.</p>
+Set a goal, let an AI agent experiment in simulation, and test each round’s controller yourself.</p>
 
 <p align="center">
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#try-the-included-experiments">Try the experiments</a> ·
-  <a href="#research-with-codex">Research with Codex</a>
+  <a href="#research-with-hl-lab">Research with HL Lab</a>
 </p>
 
 <p align="center">
@@ -16,7 +16,9 @@ Try the controllers Codex built. See how they changed from one round to the next
   <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
 </p>
 
-HL Lab comes with two experiments you can try in your browser. Make a robot hand **spin a pen** or see how far from a parking spot a car can start and still **parallel park**. Every round includes a replay, a research log and a controller you can run without writing code or signing in to Codex.
+HL Lab is a local platform for running AI experiments. You set the goal. An agent writes a controller, runs simulations and uses the results to revise its code in a dedicated workspace. HL Lab records the work and saves each round’s submission so you can replay trials, compare controllers and continue an experiment where it left off.
+
+The repository comes with two experiments you can try in your browser. Make a robot hand **spin a pen** or see how far from a parking spot a car can start and still **parallel park**. Every round includes a replay, a research log and a controller you can run without writing code or signing in to Codex.
 
 <p align="center"><img src=".github/readme/dashboard-en.png" width="920" alt="Round 3 of the built-in pen-spinning experiment, with the replay and results side by side"></p>
 
@@ -59,17 +61,26 @@ Open the included [Chrono Parallel Parking](projects/chrono_parallel_parking/REA
 - **Overview → Saved submission → Download ZIP** downloads the selected round’s controller.
 - **Activity** shows the commands and results from each round. **Files & code** opens the scripts and reports Codex wrote.
 
-## Research with Codex
+## Research with HL Lab
 
-A **project** defines the task, the environment and how to measure success. A **session** is one experiment within that project. Each **round** gives Codex another chance to test and improve its solution.
+Did the new controller spin the pen longer because it improved, or did it get an easier drop? In HL Lab you can test both versions from the same starting pose, find an angle that breaks the new one and make that failure the focus of the next round.
 
-Sign in to the [Codex CLI](https://developers.openai.com/codex/cli/) first. Creating projects and running rounds use your Codex allowance.
+| What you want to do | How HL Lab helps |
+| --- | --- |
+| Trace how a controller was built | Follow commands and outputs in **Activity**. Open **Files & code** to inspect test scripts, analyses and reports. |
+| Check whether a change helped | Switch between saved rounds in **Playground** and repeat a trial under the same conditions. Download any saved submission for local analysis. |
+| Steer the next round | Pause the experiment and add a new target. HL Lab keeps the session’s working files and research history together. |
+| Let someone else verify and extend the work | [Share a session](docs/sessions.md) with its initial workspace, logs, controllers and replays. |
+
+A **project** defines the task, environment and success criteria. A **session** is one independent experiment within a project. It can span many **rounds**. Resume to improve a controller, start a separate session to try another approach, or create a project for a different task.
+
+HL Lab runs the research agent through the [Codex CLI](https://developers.openai.com/codex/cli/). Sign in before starting your first round. Running rounds and generating projects with Codex use your Codex allowance.
 
 ### Resume an experiment to improve the controller
 
 The included pen-spinning session started with a cone-shaped spin. Round 2 asked for horizontal spins. Round 3 aimed to sustain them for a full minute on at least 80% of random drops.
 
-Open **Sustained Horizontal Pen Spinning** and click **Resume**. Codex picks up the saved code, controller and previous requests. ① Tell it what to improve. ② Click **Start Goal** to begin round 4.
+Open **Sustained Horizontal Pen Spinning** and click **Resume**. HL Lab gives Codex the current workspace and prior requests so it can build on the round 3 controller. ① Tell it what to improve. ② Click **Start Goal** to begin round 4.
 
 > Keep round 3 as the baseline. Aim for 90% success at 60 seconds of horizontal spinning. Compare both policies on the same 256 fresh drops.
 
@@ -82,7 +93,7 @@ Open **Sustained Horizontal Pen Spinning** and click **Resume**. Codex picks up 
 
 ### Start a new session to try another approach
 
-On the **Chrono Parallel Parking** project page, click **New session**. Codex starts at round 1 with the project's original files and a separate conversation. The included two-round experiment stays intact.
+On the **Chrono Parallel Parking** project page, click **New session**. HL Lab creates a separate workspace from the project's original files and opens a fresh Codex conversation for round 1. The included two-round experiment stays intact.
 
 ① Name the session **Parking in tight spaces**. ② Add a focus for this experiment if you like. ③ Click **Start Goal**.
 
