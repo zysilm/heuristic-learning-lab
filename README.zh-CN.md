@@ -1,7 +1,7 @@
 <p align="center"><img src="src/ui/logo.svg" width="104" alt="HL Lab"></p>
 <h1 align="center">HL Lab</h1>
 <p align="center"><strong>Heuristic Learning Lab</strong><br>
-提出研究目标，让 AI 在仿真中反复试验，亲手检验每一轮的策略。</p>
+给 AI 一个目标，看它在仿真中测试和改进控制程序。你可以在浏览器里亲自试跑，比较不同版本的表现。</p>
 
 <p align="center">
   <a href="README.md">English</a> ·
@@ -13,6 +13,7 @@
 </p>
 
 <p align="center">
+  <a href="https://pypi.org/project/hl-lab/"><img alt="PyPI" src="https://img.shields.io/pypi/v/hl-lab"></a>
   <a href="https://github.com/zysilm/heuristic-learning-lab/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/zysilm/heuristic-learning-lab/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://www.python.org/downloads/"><img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-3776ab"></a>
   <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
@@ -36,39 +37,54 @@ HL Lab 是一个在本机运行的实验平台。你给出目标，AI 在独立�
 
 ## 快速开始
 
-### 从源码在本机运行
+### 从 PyPI 安装
 
-首次执行 `./hl setup` 会在仓库中创建 Python 虚拟环境、构建网页并安装所选模拟器。项目和实验数据都保存在本地仓库中。
-
-先安装 Git、[uv](https://docs.astral.sh/uv/)、[Node.js 和 npm](https://nodejs.org/)、curl 和支持 libx264 的 [FFmpeg](https://ffmpeg.org/)。在 Windows PowerShell 中，将 `./hl` 换成 `.\hl.cmd`。
-
-**1. 克隆仓库并进入项目目录**
+先安装 [uv](https://docs.astral.sh/uv/)、curl 和支持 libx264 的 [FFmpeg](https://ffmpeg.org/)。安装包包含网页和三组实验会话。
 
 ```bash
-git clone https://github.com/zysilm/heuristic-learning-lab.git
-cd heuristic-learning-lab
+uv tool install --python 3.12 hl-lab
 ```
 
-**2. 选择要安装的实验环境**
+任选一行安装实验环境。首次安装会下载模拟器资源，将对应的内置会话恢复到 `~/.hl-lab/data/sessions/`。重复安装会保留本地进度。
 
-每行是一条独立命令。第一次试玩推荐运行第一行，之后可以随时补装其他环境。
-
-| 安装命令 | 安装内容 |
+| 命令 | 安装内容 |
 | --- | --- |
-| `./hl setup dex5s_pen_spinning` | 灵巧手转笔 · MuJoCo、Dex5-S 模型和 3 个策略版本 |
-| `./hl setup chrono_parallel_parking` | 自动侧方停车 · Chrono 车辆仿真、3D 查看器和 2 个策略版本 |
-| `./hl setup panda_allegro_handwriting` | [Panda + Allegro 桌面拾笔与书写](projects/panda_allegro_handwriting/) · MuJoCo 环境和 1 版策略 |
-| `./hl setup all` | 一次安装以上全部环境 |
+| `hl setup dex5s_pen_spinning` | 灵巧手转笔 · MuJoCo、Dex5-S 模型和 3 个策略版本 |
+| `hl setup chrono_parallel_parking` | 自动侧方停车 · Chrono 车辆仿真、3D 查看器和 2 个策略版本 |
+| `hl setup panda_allegro_handwriting` | [Panda + Allegro 桌面拾笔与书写](projects/panda_allegro_handwriting/) · 1 版策略 |
+| `hl setup all` | 安装以上全部环境 |
 
 [Chrono](projects/chrono_parallel_parking/README.md#setup) 需要几 GB 磁盘空间。除 Apple 芯片的 Mac 外，其他平台需先安装 micromamba。
 
-**3. 启动 HL Lab**
+在任意目录运行以下命令，浏览器会自动打开本机仪表盘。
 
 ```bash
+hl
+```
+
+<details>
+<summary>从源码在本机运行</summary>
+
+如需修改 HL Lab 本身，请额外安装 Git、[Node.js 和 npm](https://nodejs.org/)。
+
+```bash
+git clone https://github.com/zysilm/heuristic-learning-lab.git
+```
+
+```bash
+cd heuristic-learning-lab
+```
+
+在仓库目录里，将上表命令中的 `hl` 换成 `./hl`，Windows PowerShell 用 `.\hl.cmd`。以转笔为例，运行以下两条命令。
+
+```bash
+./hl setup dex5s_pen_spinning
 ./hl
 ```
 
-浏览器会自动打开本机仪表盘。以后从仓库目录运行这条命令即可。
+首次安装会构建网页并创建虚拟环境。源码版的项目和会话保存在仓库目录中，与 PyPI 版分开存储。
+
+</details>
 
 ## 试玩内置实验
 

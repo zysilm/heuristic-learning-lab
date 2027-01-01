@@ -1,7 +1,7 @@
 <p align="center"><img src="src/ui/logo.svg" width="104" alt="HL Lab"></p>
 <h1 align="center">HL Lab</h1>
 <p align="center"><strong>Heuristic Learning Lab</strong><br>
-Set a goal, let an AI agent experiment in simulation, and test each round’s controller yourself.</p>
+Give an AI agent a goal. Watch it test and improve control code in simulation, then try the results in your browser.</p>
 
 <p align="center">
   <a href="README.zh-CN.md">简体中文</a> ·
@@ -13,6 +13,7 @@ Set a goal, let an AI agent experiment in simulation, and test each round’s co
 </p>
 
 <p align="center">
+  <a href="https://pypi.org/project/hl-lab/"><img alt="PyPI" src="https://img.shields.io/pypi/v/hl-lab"></a>
   <a href="https://github.com/zysilm/heuristic-learning-lab/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/zysilm/heuristic-learning-lab/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://www.python.org/downloads/"><img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-3776ab"></a>
   <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
@@ -36,39 +37,54 @@ Try all three included experiments in your browser. You can run the controllers,
 
 ## Quick start
 
-### Run locally from source
+### Install from PyPI
 
-The first `./hl setup` creates a Python virtual environment in the checkout, builds the dashboard and installs the selected simulator. Your projects and experiment data stay in this directory.
-
-Install Git, [uv](https://docs.astral.sh/uv/), [Node.js with npm](https://nodejs.org/), curl and [FFmpeg](https://ffmpeg.org/) with libx264. In Windows PowerShell, use `.\hl.cmd` in place of `./hl`.
-
-**1. Clone the repository and enter its directory**
+Install [uv](https://docs.astral.sh/uv/), curl and [FFmpeg](https://ffmpeg.org/) with libx264. The package includes the dashboard and all three saved experiments.
 
 ```bash
-git clone https://github.com/zysilm/heuristic-learning-lab.git
-cd heuristic-learning-lab
+uv tool install --python 3.12 hl-lab
 ```
 
-**2. Choose an environment**
+Choose one environment. Setup downloads its simulator assets and restores any included sessions to `~/.hl-lab/data/sessions/`. Running setup again preserves local progress.
 
-Run one command from the table. Start with the first row to try pen spinning. You can add other environments later.
-
-| Setup command | What it installs |
+| Command | What it installs |
 | --- | --- |
-| `./hl setup dex5s_pen_spinning` | Pen spinning · MuJoCo, the Dex5-S hand and 3 saved controllers |
-| `./hl setup chrono_parallel_parking` | Parallel parking · Chrono vehicle simulation, the 3D viewer and 2 saved controllers |
-| `./hl setup panda_allegro_handwriting` | [Panda + Allegro handwriting](projects/panda_allegro_handwriting/) · MuJoCo and 1 saved controller |
-| `./hl setup all` | All environments above |
+| `hl setup dex5s_pen_spinning` | Dex5-S pen spinning with MuJoCo and 3 saved controllers |
+| `hl setup chrono_parallel_parking` | Chrono parallel parking with the 3D viewer and 2 saved controllers |
+| `hl setup panda_allegro_handwriting` | [Panda + Allegro handwriting](projects/panda_allegro_handwriting/) with 1 saved controller |
+| `hl setup all` | All three environments |
 
 [Chrono](projects/chrono_parallel_parking/README.md#setup) needs several GB of disk space. On platforms other than Apple Silicon Macs, install micromamba first.
 
-**3. Launch HL Lab**
+Run this command from any directory to open the dashboard in your browser.
 
 ```bash
+hl
+```
+
+<details>
+<summary>Run locally from source</summary>
+
+To work on HL Lab itself, install Git and [Node.js with npm](https://nodejs.org/) in addition to the tools above.
+
+```bash
+git clone https://github.com/zysilm/heuristic-learning-lab.git
+```
+
+```bash
+cd heuristic-learning-lab
+```
+
+Use `./hl` (or `.\hl.cmd` in Windows PowerShell) in place of `hl` in the commands above. These commands start the pen spinning experiment.
+
+```bash
+./hl setup dex5s_pen_spinning
 ./hl
 ```
 
-The local dashboard opens in your browser. To return later, run the same command from the repository directory.
+The first setup builds the dashboard and creates a virtual environment. The checkout stores its own projects and sessions separately from the PyPI installation.
+
+</details>
 
 ## Try the included experiments
 
