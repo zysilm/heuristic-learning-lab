@@ -24,17 +24,17 @@ Can a robot hand keep a pen spinning for a minute? Can a car parallel park witho
 - **Change the goal.** Pause a session, add a constraint and resume with the same files and conversation.
 - **Download a policy.** Choose a round and download its saved policy as a ZIP to run locally with the project simulator.
 
-<p align="center"><img src=".github/readme/dashboard-en.png" width="920" alt="HL Lab session overview with a pen-spinning replay, research goal and recent activity"></p>
+<p align="center"><img src=".github/readme/dashboard-en.png" width="920" alt="HL Lab showing the third round of the Dex5-S experiment and its replay"></p>
 
 ## Experiments
 
-<!-- Add verified, normal-speed experiment clips beside their descriptions when available. -->
+The source checkout includes two [sessions](sessions/). Explore **three rounds of pen spinning** and **two rounds of parking** without starting a research job. The handwriting project starts with a fresh workspace.
 
 | Project | Research goal | Try in Playground |
 | --- | --- | --- |
-| [Dex5-S Pen Spinning](projects/hand/README.md) | Catch a randomly dropped pen and sustain full revolutions for 60 seconds with a compact controller. | Change the release pose and camera noise, then orbit the 3D replay to check both ends of the pen. |
-| [Dexterous Handwriting](projects/handwriting/README.md) | Pick up a randomly placed pen and write 新年好 on paper in one continuous trial. | Move and rotate the pen, then compare the ink with the target. |
-| [Autonomous Parallel Parking](projects/chrono/README.md) | Park a Chrono Sedan without contact, leave even gaps and limit sudden acceleration. | Drag the car, change its heading and watch steering, pedals and gear selection in 3D replay. |
+| [Dex5-S Pen Spinning](projects/dex5s_pen_spinning/README.md) | Catch a randomly dropped pen and sustain full revolutions for 60 seconds with a compact controller. | Change the release pose and camera noise, then orbit the 3D replay to check both ends of the pen. |
+| [DexWriting · Robotic Handwriting](projects/dexwriting_penmanship/README.md) | Pick up a randomly placed pen and write 新年好 on paper in one continuous trial. | Type a short Chinese or English target and compare the ink with each character. |
+| [Chrono Parallel Parking](projects/chrono_parallel_parking/README.md) | Park a Chrono Sedan without contact, leave even gaps and limit sudden acceleration. | Drag the car, change its heading and watch steering, pedals and gear selection in 3D replay. |
 
 Playground runs use a copy of the session environment. They do not count toward independent evaluation.
 
@@ -49,12 +49,24 @@ cd heuristic-learning-lab
 
 Choose one setup command. In Windows PowerShell, use `.\hl.cmd` in place of `./hl`.
 
-- `./hl setup dex5s` sets up Dex5-S robotic hand simulation with MuJoCo.
-- `./hl setup handwriting` installs the arm meshes for DexWriting in MuJoCo.
-- `./hl setup chrono` installs Project Chrono for vehicle dynamics and driving simulation.
+- `./hl setup dex5s_pen_spinning` sets up Dex5-S robotic hand simulation with MuJoCo.
+- `./hl setup dexwriting_penmanship` installs the arm meshes for DexWriting in MuJoCo.
+- `./hl setup chrono_parallel_parking` installs Project Chrono for vehicle dynamics and driving simulation.
 - `./hl setup all` installs all simulation environments.
 
-Run `./hl` to open the dashboard.
+Run `./hl` to open the dashboard. Setup restores the sessions for the projects you selected. You can browse files, play videos, download submissions and try Playground without signing in to Codex.
+
+### Continue a saved experiment
+
+Open **Dex5-S Pen Spinning → Sustained Horizontal Pen Spinning** to compare the three controllers on the same drop. Under **Chrono Parallel Parking**, compare the two controllers by moving the car farther from the slot. The two sessions include 12 videos and 664 browsable files. **Activity** lets you page through all recorded commands, outputs and messages for each round.
+
+Choose **Resume** to start round 4 or round 3 respectively. HL Lab reuses the local Codex thread when available. On a fresh clone it starts a new thread with the saved workspace, original goal, prior round requests and excerpts from the final replies. The original conversation stays on its creator's machine. Resume uses your Codex allowance.
+
+### Share a session
+
+Run `./hl pack <session-id>` on a stopped session. Review the resulting `sessions/<project-id>/<session-id>.zip` before sharing. It includes the original logs, which may contain local paths or sensitive output, the initial snapshot, working files, submissions and videos. It omits generated NumPy arrays outside the initial assets and frozen submission, render samples and caches. Some analyses may require regenerating their inputs.
+
+Commit the ZIP alongside the project. Running `./hl setup <project-id>` restores it under `data/sessions/` only if that session ID is absent. Local progress survives repeated setup. Use `--force` with `pack` to replace an earlier export. Keep the full local session directory for backups.
 
 ### Run an experiment
 

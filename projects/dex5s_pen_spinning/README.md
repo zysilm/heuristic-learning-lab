@@ -4,7 +4,7 @@ Catch a randomly dropped pen and sustain genuine rotation for one minute with a 
 
 ## Setup
 
-Run `./hl setup dex5s` from the repository root on macOS, then `./hl`. Use Python 3.12 with the [pinned packages](workspace/requirements.txt), curl and FFmpeg with libx264. Rendering also needs an OpenGL context. Only run trusted policies. Both Playground and the judge execute Python with your local permissions.
+Run `./hl setup dex5s_pen_spinning` from the repository root on macOS, then `./hl`. Use Python 3.12 with the [pinned packages](workspace/requirements.txt), curl and FFmpeg with libx264. Rendering also needs an OpenGL context. Only run trusted policies. Both Playground and the judge execute Python with your local permissions.
 
 [prepare.py](prepare.py) verifies the pinned [16 mm scene archive](https://github.com/Trinkle23897/beating-neural-nets/tree/0a8b3111993b4d71584fcee4a73641dab42c0d54/unitree) by SHA-256, caches it under `data/cache/` and extracts the model and friction parameters into `workspace/plant/`. Preserve the [Unitree pen spin](workspace/licenses/pen-spin.txt) and [robot](workspace/licenses/robot.txt) licenses.
 
@@ -16,7 +16,7 @@ The local observer samples numeric poses. [render.py](visualization/render.py) r
 
 Copying this environment includes the simulator, installer and replay code. The independent judge, examples and playground stay with the original project.
 
-Run `.venv/bin/python -B -m unittest discover -s projects/hand/tests` after setup to check the simulator, trajectory handling and judge with neutral fixtures.
+Run `.venv/bin/python -B -m unittest discover -s projects/dex5s_pen_spinning/tests` after setup to check the simulator, trajectory handling and judge with neutral fixtures.
 
 ## Independent evaluation
 

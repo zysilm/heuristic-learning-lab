@@ -24,17 +24,17 @@
 - **调整目标**。暂停会话，补充新的要求，沿用同一份文件和对话继续研究。
 - **下载策略**。选择已提交成果的轮次，下载当时的程序，配合项目模拟器在本地运行。
 
-<p align="center"><img src=".github/readme/dashboard.png" width="920" alt="HL Lab 会话概览，展示灵巧手转笔回放、研究目标和近期活动"></p>
+<p align="center"><img src=".github/readme/dashboard.png" width="920" alt="HL Lab 会话概览，展示灵巧手转笔第 3 轮回放与研究进展"></p>
 
 ## 内置实验
 
-<!-- 有经过验证的实验片段后，在对应项目说明旁加入原速回放。 -->
+源码仓库附带两份[会话](sessions/)，可以直接查看 **3 轮转笔** 和 **2 轮停车** 的研究过程。书写项目从新工作目录开始。
 
 | 项目 | 研究目标 | 在交互试验台里试一试 |
 | --- | --- | --- |
-| [Dex5-S 灵巧手转笔](projects/hand/README.md) | 用简短的控制程序接住随机落下的笔，持续完成整圈旋转，保持 60 秒。 | 改变释放姿态和相机噪声，转动三维视角观察笔的两端。 |
-| [灵巧手写「新年好」](projects/handwriting/README.md) | 空手拾起随机摆放的笔，在固定纸上连续完成三个字。 | 拖动和旋转圆珠笔，对照目标图检查实际墨迹。 |
-| [自动侧方泊车](projects/chrono/README.md) | 控制 Chrono 轿车无碰撞入位，尽量停在前后车正中间，减少急转和急刹。 | 拖动车辆、调整朝向，在 3D 回放中观察转向、踏板和挡位变化。 |
+| [Dex5-S 灵巧手转笔](projects/dex5s_pen_spinning/README.md) | 用简短的控制程序接住随机落下的笔，持续完成整圈旋转，保持 60 秒。 | 改变释放姿态和相机噪声，转动三维视角观察笔的两端。 |
+| [DexWriting 灵巧手书写](projects/dexwriting_penmanship/README.md) | 空手拾起随机摆放的笔，在固定纸上连续完成三个字。 | 输入一行中英文，自定义目标，逐字比较墨迹。 |
+| [Chrono 自动侧方停车](projects/chrono_parallel_parking/README.md) | 控制 Chrono 轿车无碰撞入位，尽量停在前后车正中间，减少急转和急刹。 | 拖动车辆、调整朝向，在 3D 回放中观察转向、踏板和挡位变化。 |
 
 交互试验台使用会话环境的独立副本，试跑结果不计入独立评测。
 
@@ -49,12 +49,24 @@ cd heuristic-learning-lab
 
 任选一条安装命令。Windows PowerShell 下将 `./hl` 换成 `.\hl.cmd`。
 
-- `./hl setup dex5s` 配置基于 MuJoCo 的 Dex5-S 灵巧手仿真环境
-- `./hl setup handwriting` 准备基于 MuJoCo 的 DexWriting 书写环境
-- `./hl setup chrono` 安装用于车辆动力学和驾驶仿真的 Project Chrono 环境
+- `./hl setup dex5s_pen_spinning` 配置基于 MuJoCo 的 Dex5-S 灵巧手仿真环境
+- `./hl setup dexwriting_penmanship` 准备基于 MuJoCo 的 DexWriting 书写环境
+- `./hl setup chrono_parallel_parking` 安装用于车辆动力学和驾驶仿真的 Project Chrono 环境
 - `./hl setup all` 安装全部环境
 
-运行 `./hl` 启动网页。
+运行 `./hl` 启动网页。安装时会自动恢复所选项目附带的会话。浏览文件、播放视频、下载策略和使用交互试验台都无需登录 Codex。
+
+### 接着已有实验继续研究
+
+打开 **Dex5-S 灵巧手转笔 → Sustained Horizontal Pen Spinning**，在相同落笔条件下切换三轮策略。打开 **Chrono 自动侧方停车**，将车移到离车位更远的地方，比较两轮策略的表现。两份会话共含 12 段视频和 664 个可浏览的文件。在 **研究活动** 中可以逐页查看每轮记录的全部命令、输出和消息。
+
+点击 **继续研究**，转笔会进入第 4 轮，停车会进入第 3 轮。已有本机 Codex 对话时沿用原对话。首次从克隆恢复时，平台会新建本地对话，使用保存的工作目录、原始目标、历轮要求和各轮最后回复的摘录。原始 Codex 对话仍留在创建者的电脑上。续跑会使用你的 Codex 额度。
+
+### 分享会话
+
+在会话停止后运行 `./hl pack <会话 ID>`，生成 `sessions/<项目 ID>/<会话 ID>.zip`。分享前请检查压缩包。包内含原始日志，可能出现本机路径或敏感输出。初始快照、工作文件、每轮提交和视频都会保留。初始资产和冻结提交之外的 NumPy 数组、渲染采样和缓存会省略，部分分析可能需要重新生成输入数据。
+
+将 ZIP 与项目一起提交。其他人运行 `./hl setup <项目 ID>` 时，会话会解压到 `data/sessions/`。已有相同 ID 就会跳过，重复安装会保留本机进度。需要替换旧导出包时，给 `pack` 加上 `--force`。完整备份请保留本机会话目录。
 
 ### 开始实验
 

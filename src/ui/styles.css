@@ -130,6 +130,11 @@ header button,
 aside nav .nav {
   width: 100%;
 }
+.nav.project span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
 .projectActivity {
   margin-left: auto;
   color: var(--teal);

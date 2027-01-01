@@ -1,20 +1,20 @@
-# Autonomous Parallel Parking
+# Chrono Parallel Parking
 
 Research ground-truth, closed-loop parking with a Project Chrono Sedan on a flat road. The V3 score rewards fewer accepted shifts, prompt parking, clearance, limited road use, even final gaps and smooth motion. A simulated idle input produces creep in both directions. An optional finish flag allows temporary stops before the final braked hold. Use fresh sessions for this revision. Earlier scores are not comparable.
 
 ## Setup
 
-Run `./hl setup chrono` from the repository root to install Chrono. Only explicitly requested setup installs this optional environment. On Apple Silicon the installer verifies the micromamba 2.10.0 executable and selects the tested PyChrono 10.0.0 Python 3.12 build. Allow several GB for installation and package caches. Other platforms require micromamba and a matching conda package, and have not been tested. Python, Chrono and assets live in data/chrono/env. The physics run on CPU. The 3D viewer requires WebGL 2 and FFmpeg with libx264 on PATH. Setup verifies the Three.js 0.179.1 package and retains its MIT license under `data/chrono/three-0.179.1/`. It installs Playwright in a separate `data/chrono/viewer/` environment. Background rendering uses local Chrome or Playwright Chromium, downloading Chromium during setup if needed. No external service is required for replay.
+Run `./hl setup chrono_parallel_parking` from the repository root to install Chrono. Only explicitly requested setup installs this optional environment. On Apple Silicon the installer verifies the micromamba 2.10.0 executable and selects the tested PyChrono 10.0.0 Python 3.12 build. Allow several GB for installation and package caches. Other platforms require micromamba and a matching conda package, and have not been tested. Python, Chrono and assets live in data/chrono/env. The physics run on CPU. The 3D viewer requires WebGL 2 and FFmpeg with libx264 on PATH. Setup verifies the Three.js 0.179.1 package and retains its MIT license under `data/chrono/three-0.179.1/`. It installs Playwright in a separate `data/chrono/viewer/` environment. Background rendering uses local Chrome or Playwright Chromium, downloading Chromium during setup if needed. No external service is required for replay.
 
 The [Sedan](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_models/vehicle/sedan) provides the dynamics, [TMeasy](https://api.projectchrono.org/10.0.0/wheeled_tire.html) models tire response, and the [collision asset](https://github.com/projectchrono/chrono/blob/10.0.0/data/vehicle/sedan/sedan_chassis_col.obj) supplies a convex hull. Vehicle dimensions are rounded conservatively. The dimensions of fixed mirror boxes and parking tolerances are experimental assumptions. Positions use the chassis reference. Initial y leaves room for mirrors. Body and mirror clearances affect driving scores. Project Chrono is distributed separately under its [own license](https://github.com/projectchrono/chrono/blob/10.0.0/LICENSE).
 
 ## Research
 
-Start a new session in **Autonomous Parallel Parking**. The [goal](GOAL.md) and [task](workspace/TASK.md) specify research constraints, normalized steering and pedal commands, direction selection and scoring. Run `python run.py my_script.py` from the session workspace. Verify the installation with `python workspace/run.py tests/test_chrono.py` from the project directory. Use a source checkout for the tests. Review generated code before running it.
+Start a new session in **Chrono Parallel Parking**. The [goal](GOAL.md) and [task](workspace/TASK.md) specify research constraints, normalized steering and pedal commands, direction selection and scoring. Run `python run.py my_script.py` from the session workspace. Verify the installation with `python workspace/run.py tests/test_chrono.py` from the project directory. Use a source checkout for the tests. Review generated code before running it.
 
 ## Evaluate a frozen submission
 
-Run the following from `projects/chrono/` with `WORK_DIR` set to the absolute path of the session's working directory. Review the submission and research restrictions before execution.
+Run the following from `projects/chrono_parallel_parking/` with `WORK_DIR` set to the absolute path of the session's working directory. Review the submission and research restrictions before execution.
 
 ```sh
 MASTER=$(python3 -c 'import secrets; print(secrets.randbits(128))')

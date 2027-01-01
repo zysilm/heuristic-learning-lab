@@ -1,27 +1,27 @@
-# 灵巧手写「新年好」
+# DexWriting 灵巧手书写
 
 研究同一个闭环控制器能否空手起步，从桌上拾起随机摆放的圆珠笔，在固定纸上照图写完三个字并提笔。每次尝试最多 60 秒仿真时间。项目提供研究环境、验收程序和回放工具，未提供现成的写字策略。
 
 ## 在仓库根目录启动
 
 ```sh
-./hl setup handwriting
+./hl setup dexwriting_penmanship
 ./hl
 ```
 
-首次安装用 curl 下载并校验 20 个 UR5e 网格和 Playground 字体。物理仿真用 CPU，视频需要可用的 OpenGL 和支持 libx264 的 FFmpeg。选择「灵巧手写『新年好』」项目创建会话。初始指令见 [GOAL.md](GOAL.md)，观测、动作、物理约束、提交和评分细则见 [TASK.md](workspace/TASK.md)。
+首次安装用 curl 下载并校验 20 个 UR5e 网格和 Playground 字体。物理仿真用 CPU，视频需要可用的 OpenGL 和支持 libx264 的 FFmpeg。选择「DexWriting 灵巧手书写」项目创建会话。初始指令见 [GOAL.md](GOAL.md)，观测、动作、物理约束、提交和评分细则见 [TASK.md](workspace/TASK.md)。
 
 在本机验证安装可运行以下命令，无需启动研究会话。
 
 ```sh
-.venv/bin/python -B -m unittest discover -s projects/handwriting/tests
+.venv/bin/python -B -m unittest discover -s projects/dexwriting_penmanship/tests
 ```
 
 ## 一次尝试的输入和输出
 
 - 策略的 `reset(target)` 只收到 400 × 300 灰度图。随后 `act(obs)` 每秒收到 100 次关节角、角速度、合成力矩、带误差的笔中心和轴向以及控制步数，返回 34 个归一化控制量。摄像头估计假设无遮挡、无延迟。合成力矩没有用真实传感器标定。
 - MuJoCo 计算接触和运动。笔尖与纸的接触产生墨迹。正式评估先看三字全部合格的成功率，再比较逐字 F1 的平均分，最后比较文件字节数。没有笔顺输入，也没有每步奖励。
-- 会话运行时，预览模块向工作目录的 `.hl-preview/` 更新进行中、成功和失败样本。平台在轮次结束后归档到 `samples/`。渲染器读取数值轨迹生成视频。独立调试时可用 `World(seed=42, record=True)`，步进后调用 `w.finish()` 和 `w.preview.save("replay.bin")`，再运行 `.venv/bin/python -IB projects/handwriting/visualization/render.py /absolute/work /absolute/output`。
+- 会话运行时，预览模块向工作目录的 `.hl-preview/` 更新进行中、成功和失败样本。平台在轮次结束后归档到 `samples/`。渲染器读取数值轨迹生成视频。独立调试时可用 `World(seed=42, record=True)`，步进后调用 `w.finish()` 和 `w.preview.save("replay.bin")`，再运行 `.venv/bin/python -IB projects/dexwriting_penmanship/visualization/render.py /absolute/work /absolute/output`。
 
 ## Playground
 
@@ -34,7 +34,7 @@
 仅对审查过的可信 Python 提交使用 Playground 或验收程序。子进程会继承本机权限。请隔离盲测环境和研究工作目录。在源码仓库根目录运行，参数指向只含 `policy.py` 的冻结目录。
 
 ```sh
-.venv/bin/python -IB projects/handwriting/evaluation/judge.py /absolute/freeze/nominal --workers 2
+.venv/bin/python -IB projects/dexwriting_penmanship/evaluation/judge.py /absolute/freeze/nominal --workers 2
 ```
 
 正式验收固定原始「新年好」图和 32 个新随机种子，每次最多 90 秒墙钟时间。其他 `--trials` 数量只用于诊断。程序将策略副本、输入清单和逐次报告写入 `data/handwriting/private/<hash>/<run>/`，请勿向实验 Agent 提供这些文件。
