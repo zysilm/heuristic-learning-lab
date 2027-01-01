@@ -1,4 +1,4 @@
-# Autonomous Parallel Parking
+# Autonomous Parallel Parking (old)
 
 Design, implement and validate a deterministic Python controller for parallel parking between two stationary cars from randomized starting positions. Every 0.1 seconds, use the observations in TASK.md to choose a steering angle and acceleration. Any contact with a parked car or the curb immediately fails the trial. Stop fully inside the space, facing forward within 3 degrees of parallel, with both curb-side body corners within 30 cm of the curb. Hold this position for 0.5 seconds.
 

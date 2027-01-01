@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Autonomous Parallel Parking · HL Lab</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Autonomous Parallel Parking</h1>
+      <p>
+        Drag the blue car or use the sliders to set the starting pose and space
+        length. Drag the road to orbit and scroll to zoom. Trials do not affect
+        official results.
+      </p>
+      <div class="layout">
+        <section>
+          <strong id="policy">Loading policy…</strong>
+          <small id="meta" role="status"></small>
+          <div class="row">
+            <label for="seed">Scenario seed</label
+            ><button id="reset" disabled>Reset</button>
+          </div>
+          <div class="seed-controls">
+            <input
+              id="seed"
+              disabled
+              type="number"
+              min="0"
+              max="4294967295"
+              value="7"
+            /><button id="load" disabled>Load</button
+            ><button id="dice" disabled>Randomize</button>
+          </div>
+          <small id="error" role="alert" hidden></small>
+          <div id="controls"></div>
+          <small id="note">Position refers to the chassis center.</small>
+          <button id="run" disabled>Run parking trial</button
+          ><small
+            >Only run trusted policies. Python runs with your local
+            permissions.</small
+          >
+        </section>
+        <div>
+          <div class="road">
+            <div class="row">
+              <strong id="status" role="status">Loading scene…</strong>
+              <div class="views">
+                <select id="camera" aria-label="View" disabled>
+                  <option value="overview">Orbit</option>
+                  <option value="top">Top</option>
+                  <option value="front">Front</option>
+                  <option value="rear">Rear</option>
+                </select>
+                <button id="out" aria-label="Zoom out" disabled>−</button>
+                <button id="in" aria-label="Zoom in" disabled>+</button>
+              </div>
+            </div>
+            <canvas
+              width="1400"
+              height="700"
+              aria-label="3D scene. Drag the road to orbit and scroll to zoom. Drag the blue car or use the position sliders."
+            ></canvas>
+            <div class="legend">
+              <span>Your car</span><span>Parking space</span
+              ><span>Chassis path</span>
+            </div>
+          </div>
+          <div class="row summary">
+            <strong id="result" role="status">Adjust the starting pose</strong>
+            <button id="edit" hidden>Edit start</button>
+          </div>
+          <small id="quality" hidden></small>
+          <div class="points" id="points" hidden></div>
+          <section class="bar">
+            <button id="play" disabled>Play</button
+            ><input
+              id="seek"
+              type="range"
+              min="0"
+              max="0"
+              value="0"
+              aria-label="Replay position"
+              disabled
+            /><output id="clock">0.0 s</output
+            ><select id="speed" aria-label="Playback speed">
+              <option>0.5×</option>
+              <option selected>1×</option>
+              <option>2×</option>
+              <option>4×</option>
+              <option>8×</option>
+            </select>
+          </section>
+          <section class="stats">
+            <div>Speed<b id="v"></b></div>
+            <div>Steering<b id="d"></b></div>
+            <div>Heading<b id="h"></b></div>
+            <div>Drive<b id="gear"></b></div>
+            <div>Throttle<b id="throttle"></b></div>
+            <div>Brake<b id="brake"></b></div>
+            <div>Shifts<b id="shifts"></b></div>
+            <div>Hold<b id="hold"></b></div>
+          </section>
+          <p id="rules"></p>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

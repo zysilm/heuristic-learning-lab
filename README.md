@@ -33,7 +33,8 @@ Can a robot hand keep a pen spinning for a minute? Can a car parallel park witho
 | Project | Research goal | Try in Playground |
 | --- | --- | --- |
 | [Dex5-S Pen Spinning](projects/hand/README.md) | Catch a randomly dropped pen and sustain full revolutions for 60 seconds with a compact controller. | Change the release pose and camera noise, then orbit the 3D replay to check both ends of the pen. |
-| [Autonomous Parallel Parking](projects/parking/README.md) | Park within 45 seconds without contact. Balance clearance from parked cars against outward swing. | Drag the car, change its heading or resize the space. Inspect the closest gap and the road width used. |
+| [Autonomous Parallel Parking](projects/chrono/README.md) | Park a Chrono Sedan without touching nearby cars, mirrors or the curb. Requires a source checkout and `./hl setup chrono`. | Change the starting pose and inspect the trajectory and clearance. |
+| [Autonomous Parallel Parking (old)](projects/parking/README.md) | Park without contact. Balance clearance from parked cars against outward swing. | Drag the car, change its heading or resize the space. Inspect the closest gap and the road width used. |
 
 Playground trials use a separate copy of the session environment. They do not count toward independent evaluation.
 

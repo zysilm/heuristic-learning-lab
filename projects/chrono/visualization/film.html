@@ -1,0 +1,145 @@
+<!doctype html>
+<meta charset="UTF-8" />
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: #0c1a24;
+    color: #edf8ff;
+    font:
+      500 19px system-ui,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  header,
+  footer {
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    gap: 24px;
+  }
+  header {
+    height: 66px;
+  }
+  header strong {
+    letter-spacing: 0.04em;
+  }
+  header span {
+    font-size: 17px;
+    color: #b1c6d5;
+  }
+  #state {
+    margin-left: auto;
+    color: #80e7cf;
+  }
+  #state.bad {
+    color: #ffb791;
+  }
+  #time {
+    width: 102px;
+    text-align: right;
+  }
+  main {
+    position: relative;
+  }
+  canvas {
+    display: block;
+  }
+  label {
+    position: absolute;
+    background: rgba(7, 21, 34, 0.78);
+    color: white;
+    letter-spacing: 0.12em;
+    font-size: 13px;
+    font-weight: 650;
+    border-radius: 4px;
+    padding: 5px 10px;
+    left: 12px;
+    top: 12px;
+  }
+  #rear {
+    top: 296px;
+  }
+  #overview {
+    left: 336px;
+  }
+  footer {
+    height: 90px;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+  }
+  footer b {
+    display: block;
+    font-weight: 600;
+    font-size: 24px;
+    margin-top: 3px;
+  }
+  footer span {
+    font-size: 14px;
+    color: #9eb8ca;
+  }
+</style>
+<header>
+  <strong>CHRONO</strong><span>AUTONOMOUS PARALLEL PARKING</span
+  ><span id="space"></span><strong id="state"></strong
+  ><strong id="time"></strong>
+</header>
+<main>
+  <canvas width="1280" height="564"></canvas><label>FRONT</label
+  ><label id="rear">REAR</label><label id="overview">OVERVIEW</label>
+</main>
+<footer></footer>
+<script type="module">
+  import { createScene } from "./scene.js";
+  const text = (id, value) => (document.getElementById(id).textContent = value);
+  const fields = [
+    "Direction",
+    "Speed",
+    "Wheel angle",
+    "Throttle",
+    "Brake",
+    "Shifts",
+  ];
+  const values = fields.map((name) => {
+    const column = document.createElement("div"),
+      title = document.createElement("span"),
+      value = document.createElement("b");
+    title.textContent = name;
+    column.append(title, value);
+    document.querySelector("footer").append(column);
+    return value;
+  });
+  window.boot = createScene(document.querySelector("canvas")).then((scene) => {
+    window.loadTrace = ({ length, frames, status }) => {
+      scene.setup(length, frames);
+      text("space", "Space  " + length.toFixed(2) + " m");
+      window.renderAt = (i) => {
+        scene.draw(i, "film");
+        const [, , , speed, steer, changes, , gear, gas, brake] = frames[i];
+        const terminal = i === frames.length - 1 && status !== "running";
+        text(
+          "state",
+          terminal
+            ? status === "success"
+              ? "PARKED"
+              : status.toUpperCase()
+            : "IN PROGRESS",
+        );
+        document
+          .getElementById("state")
+          .classList.toggle("bad", terminal && status !== "success");
+        text("time", (i / 10).toFixed(1) + " s");
+        [
+          gear === -1 ? "R" : "D",
+          speed.toFixed(2) + " m/s",
+          ((steer * 180) / Math.PI).toFixed(1) + "°",
+          Math.round(gas * 100) + "%",
+          Math.round(brake * 100) + "%",
+          changes,
+        ].forEach((value, k) => (values[k].textContent = value));
+      };
+    };
+  });
+</script>

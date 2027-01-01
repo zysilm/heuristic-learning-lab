@@ -1,4 +1,4 @@
-# Autonomous Parallel Parking
+# Autonomous Parallel Parking (old)
 
 Park a simulated car between two stationary vehicles from a randomized starting pose. Any contact with the curb or a parked car fails the trial. Stop fully inside the slot for half a second, facing forward within 3° of parallel and with both curb-side body corners within 30 cm of the curb.
 
@@ -8,7 +8,7 @@ HL Lab supplies [the research goal](GOAL.md) separately and copies only [workspa
 
 ## Start a session
 
-Select **Autonomous Parallel Parking** in HL Lab and choose **New session**. The project uses English for research instructions and reports. The [task specification](workspace/TASK.md) defines observations, actions, constraints, timing and the exact ranking rule. From a session's working directory, check the environment with stationary inputs.
+Select **Autonomous Parallel Parking (old)** in HL Lab and choose **New session**. The project uses English for research instructions and reports. The [task specification](workspace/TASK.md) defines observations, actions, constraints, timing and the exact ranking rule. From a session's working directory, check the environment with stationary inputs.
 
 ```sh
 python3 -B parking.py --seed 7 --count 2

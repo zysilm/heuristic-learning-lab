@@ -33,7 +33,8 @@
 | 项目 | 研究目标 | 在交互试验台里试一试 |
 | --- | --- | --- |
 | [Dex5-S 灵巧手转笔](projects/hand/README.md) | 用简短的控制程序接住随机落下的笔，持续完成整圈旋转，保持 60 秒。 | 改变释放姿态和相机噪声，转动三维视角观察笔的两端。 |
-| [自动侧方泊车](projects/parking/README.md) | 在 45 秒内无碰撞入位，尽量与前后车辆保持间距，同时减少车身外摆。 | 拖动车辆、调整朝向或改变车位长度，查看最小车距和道路占用。 |
+| [Autonomous Parallel Parking](projects/chrono/README.md) | 使用 Chrono 轿车模型侧方入位，避免车身和后视镜擦碰。需从源码运行 `./hl setup chrono`。 | 调整初始姿态，查看泊车轨迹和最小车距。 |
+| [Autonomous Parallel Parking (old)](projects/parking/README.md) | 无碰撞入位，尽量与前后车辆保持间距，同时减少车身外摆。 | 拖动车辆、调整朝向或改变车位长度，查看最小车距和道路占用。 |
 
 试跑使用会话环境的独立副本，结果不计入独立评测。
 

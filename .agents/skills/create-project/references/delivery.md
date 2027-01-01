@@ -8,6 +8,16 @@ Optional prepare.py runs from the project root under the lab Python via ./hl set
 
 The renderer contract is visualization/render.py accepting absolute WORK_DIR and OUTPUT_DIR as positional arguments. Read existing numeric traces safely, tolerate partial data, publish MP4 atomically and exit. It runs repeatedly and once after research. Avoid importing untrusted policies or imposing dashboard logging on the researcher.
 
+## Automatic replay for simulations
+
+Apply only to simulation projects with visualization enabled.
+
+- When HL Lab provides WORK_DIR/.hl-preview/, passively sample numeric trajectories at the simulator's shared stepping or observation layer. Cover custom loops, direct episodes and parallel batches without requiring the researcher to request a replay, save files or import a viewer SDK. Keep capture independent of scoring, random state and control flow. Capture failures must leave the experiment running with identical results.
+- Bound overhead, storage and write frequency across workers. Use portable coordination and atomic file replacement. Skip idle smoke tests in automatic mode, including stale manual recordings. Keep recent meaningful successes and failures in separate slots where applicable. For long trials, sample progress before completion.
+- Render data only. Never load research code or rerun a policy. Publish separate, clearly named MP4s for successful and failed samples when available. Put successful examples first. Retire superseded progress clips. Keep the last useful video on incomplete input. Skip unchanged content without re-encoding or touching the MP4.
+- For the final render, also check OUTPUT_DIR's sibling samples/ directory where HL Lab archives .hl-preview/. Preserve explicit manual replay outside live capture.
+- Verify with neutral fixtures. Compare outcomes with capture on and off, exercise parallel writers, check that motion updates the video without an explicit save, and confirm idle input and repeated renders leave useful clips unchanged.
+
 # Replay and interactive web interface
 
 For new projects, video replay and Playground each default to required (enabled). Use the GUI settings when supplied. In direct Codex conversations, set only features the user explicitly disables to off. Record both choices as visualization and playground in project.toml using "required" or "off". Preserve existing projects when editing unless asked to change them. Keep these preferences out of GOAL.md. Never include a solution or run a search.

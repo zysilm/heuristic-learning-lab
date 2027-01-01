@@ -1,0 +1,8 @@
+id = "chrono"
+name = "Autonomous Parallel Parking"
+language = "en"
+artifact = "compact"
+copyable = false
+visualization = "required"
+playground = "required"
+required_files = ["chrono.ready"]

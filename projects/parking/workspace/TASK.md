@@ -1,4 +1,4 @@
-# Autonomous Parallel Parking
+# Autonomous Parallel Parking (old)
 
 Run Python 3.10 or later from this directory. The simulator uses only the standard library. Check the environment with the stationary input first.
 
