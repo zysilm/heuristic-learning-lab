@@ -22,9 +22,9 @@ HL Lab is a local platform for running AI experiments. You set the goal. An agen
 
 Try both included experiments in your browser. You can run the controllers, watch replays and read the research logs without writing code or signing in to Codex.
 
-**Dex5-S Pen Spinning** — The hand catches a random drop and keeps the pen spinning for 60 seconds.
+**Dex5-S Pen Spinning** — The Dex5-S catches a pen dropped from 474 mm and keeps it spinning for 60 seconds.
 
-<p align="center"><img src=".github/readme/pen-spinning.webp" width="920" alt="A Playground user clicks Randomize and Run drop, then watches the hand catch and spin the pen from a fixed angle"></p>
+<p align="center"><img src=".github/readme/pen-spinning.webp" width="920" alt="Run drop starts the replay. The hand catches the pen after 0.26 seconds and completes 10.40 effective turns in one minute."></p>
 
 **Chrono Parallel Parking** — One controller, three starts, one 6.64 m space. After a randomized start, we drag the car and set two headings outside the standard test range. At −68° the nose points toward the car ahead. At +62° the tail points toward the car behind.
 
