@@ -30,6 +30,10 @@ HL Lab 是一个在本机运行的实验平台。你给出目标，AI 在独立�
 
 <p align="center"><img src=".github/readme/parallel-parking.webp" width="920" alt="在交互试验台随机生成一个起点，再拖动蓝车、调整朝向，观察三次自动泊车和油门、刹车、转向变化"></p>
 
+**Panda + Allegro 灵巧手书写**　机械手从桌面拾起笔，写下「新年好」。右侧纸面用浅灰色显示目标字形，黑色笔迹随笔尖移动逐渐显现。
+
+<p align="center"><img src=".github/readme/handwriting.webp" width="920" alt="Panda 机械臂和 Allegro 灵巧手拾笔写下「新年好」的成功回放"></p>
+
 ## 快速开始
 
 ### 从源码在本机运行

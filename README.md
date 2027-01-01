@@ -30,6 +30,10 @@ Try all three included experiments in your browser. You can run the controllers,
 
 <p align="center"><img src=".github/readme/parallel-parking.webp" width="920" alt="Three parking trials in Playground showing how to randomize the start, drag the blue car and change its heading, with live steering, throttle and brake indicators"></p>
 
+**Panda + Allegro Handwriting** — The hand picks up a pen and writes 新年好 (“Happy New Year”). The panel on the right shows each ink stroke over the target in gray.
+
+<p align="center"><img src=".github/readme/handwriting.webp" width="920" alt="A Panda arm and Allegro hand pick up a pen and write 新年好 on paper"></p>
+
 ## Quick start
 
 ### Run locally from source
