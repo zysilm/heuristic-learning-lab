@@ -15,7 +15,7 @@ class SessionPack(unittest.TestCase):
     def setUp(self):
         cache = tempfile.TemporaryDirectory()
         self.addCleanup(cache.cleanup)
-        self.root = Path(cache.name)
+        self.root = Path(cache.name).resolve()
         self.session = self.root / "source/demo/sid"
         self.archive = self.root / "sessions/demo/sid.zip"
         self.data = self.root / "clone/data"

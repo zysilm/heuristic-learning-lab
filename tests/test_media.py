@@ -9,7 +9,7 @@ class ProjectVideos(unittest.TestCase):
     def setUp(self):
         cache = tempfile.TemporaryDirectory()
         self.addCleanup(cache.cleanup)
-        root = Path(cache.name)
+        root = Path(cache.name).resolve()
         env = patch.multiple(runtime, PROJECTS=root / "projects", DATA=root / "data")
         env.start()
         self.addCleanup(env.stop)

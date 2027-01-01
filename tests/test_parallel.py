@@ -18,7 +18,7 @@ class ParallelSessions(unittest.TestCase):
     def setUp(self):
         cache = tempfile.TemporaryDirectory()
         self.addCleanup(cache.cleanup)
-        root = Path(cache.name)
+        root = Path(cache.name).resolve()
         env = patch.multiple(
             lab, DATA=root / "data", PROJECTS=root / "projects", processes={}
         )

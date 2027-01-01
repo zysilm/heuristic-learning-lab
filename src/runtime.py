@@ -1,5 +1,6 @@
 """Filesystem projects and supervised local Codex sessions."""
 
+from contextlib import closing
 from functools import lru_cache
 import sys
 import datetime, hashlib, json, os, re, secrets, shutil, sqlite3, subprocess, threading, tomllib
@@ -447,7 +448,7 @@ def listing():
 def index():
     rows = listing()
     DATA.mkdir(exist_ok=True)
-    with sqlite3.connect(DATA / "hl_lab.db") as c:
+    with closing(sqlite3.connect(DATA / "hl_lab.db")) as c, c:
         c.execute(
             "CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,project TEXT,status TEXT,record TEXT)"
         )

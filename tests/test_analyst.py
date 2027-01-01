@@ -10,7 +10,7 @@ class AnalystTests(unittest.TestCase):
     def setUp(self):
         cache = tempfile.TemporaryDirectory()
         self.addCleanup(cache.cleanup)
-        data = patch.object(runtime, "DATA", Path(cache.name))
+        data = patch.object(runtime, "DATA", Path(cache.name).resolve())
         data.start()
         self.addCleanup(data.stop)
         self.work = runtime.DATA / "sessions/abc/test/work"

@@ -11,7 +11,7 @@ class PortableResume(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        data = Path(tmp.name)
+        data = Path(tmp.name).resolve()
         env = patch.multiple(runtime, DATA=data, processes={})
         env.start()
         self.addCleanup(env.stop)
