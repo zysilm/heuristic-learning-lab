@@ -26,16 +26,33 @@ The repository comes with two experiments you can try in your browser. Make a ro
 
 Install Git, [uv](https://docs.astral.sh/uv/), [Node.js with npm](https://nodejs.org/), curl and [FFmpeg](https://ffmpeg.org/) with libx264. In Windows PowerShell, use `.\hl.cmd` in place of `./hl`.
 
-Start with pen spinning. These commands install the simulator, load all three rounds and open the dashboard.
+**1. Clone the repository and enter its directory**
 
 ```bash
 git clone https://github.com/zysilm/heuristic-learning-lab.git
 cd heuristic-learning-lab
-./hl setup dex5s_pen_spinning
+```
+
+**2. Choose an environment**
+
+Run one command from the table. Start with the first row to try pen spinning. You can add other environments later.
+
+| Setup command | What it installs |
+| --- | --- |
+| `./hl setup dex5s_pen_spinning` | Pen spinning · MuJoCo, the Dex5-S hand and all 3 rounds of the included experiment |
+| `./hl setup chrono_parallel_parking` | Parallel parking · Chrono vehicle simulation, the 3D viewer and both rounds of the included experiment |
+| `./hl setup dexwriting_penmanship` | Pen pickup and handwriting · Experimental MuJoCo environment with no included session |
+| `./hl setup all` | All environments above |
+
+[Chrono](projects/chrono_parallel_parking/README.md#setup) needs several GB of disk space. On platforms other than Apple Silicon Macs, install micromamba first.
+
+**3. Launch HL Lab**
+
+```bash
 ./hl
 ```
 
-For parking, replace the setup line with `./hl setup chrono_parallel_parking`. To install all three projects, use `./hl setup all`. [Chrono](projects/chrono_parallel_parking/README.md#setup) needs several GB of disk space. On platforms other than Apple Silicon Macs, install micromamba first.
+The local dashboard opens in your browser. To return later, run the same command from the repository directory.
 
 ## Try the included experiments
 

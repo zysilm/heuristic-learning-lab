@@ -26,16 +26,33 @@ HL Lab 是一个在本机运行的实验平台。你给出目标，AI 在独立�
 
 先安装 Git、[uv](https://docs.astral.sh/uv/)、[Node.js 和 npm](https://nodejs.org/)、curl 和支持 libx264 的 [FFmpeg](https://ffmpeg.org/)。在 Windows PowerShell 中，将 `./hl` 换成 `.\hl.cmd`。
 
-先试试转笔。下面的命令会安装模拟器，载入全部 3 轮实验，并打开浏览器。
+**1. 克隆仓库并进入项目目录**
 
 ```bash
 git clone https://github.com/zysilm/heuristic-learning-lab.git
 cd heuristic-learning-lab
-./hl setup dex5s_pen_spinning
+```
+
+**2. 选择要安装的实验环境**
+
+每行是一条独立命令。第一次试玩推荐运行第一行，之后可以随时补装其他环境。
+
+| 安装命令 | 安装内容 |
+| --- | --- |
+| `./hl setup dex5s_pen_spinning` | 灵巧手转笔 · MuJoCo、Dex5-S 模型和 3 轮内置实验 |
+| `./hl setup chrono_parallel_parking` | 自动侧方停车 · Chrono 车辆仿真、3D 查看器和 2 轮内置实验 |
+| `./hl setup dexwriting_penmanship` | 桌面拾笔与书写 · 实验性 MuJoCo 环境，无内置会话 |
+| `./hl setup all` | 一次安装以上全部环境 |
+
+[Chrono](projects/chrono_parallel_parking/README.md#setup) 需要几 GB 磁盘空间。除 Apple 芯片的 Mac 外，其他平台需先安装 micromamba。
+
+**3. 启动 HL Lab**
+
+```bash
 ./hl
 ```
 
-想先试停车，就把安装命令换成 `./hl setup chrono_parallel_parking`。想装齐三个项目，用 `./hl setup all`。[安装 Chrono](projects/chrono_parallel_parking/README.md#setup) 需要几 GB 磁盘空间，除 Apple 芯片的 Mac 外，其他平台还需先安装 micromamba。
+浏览器会自动打开本机仪表盘。以后从仓库目录运行这条命令即可。
 
 ## 试玩内置实验
 
