@@ -6,9 +6,9 @@
 
 ## 可选安装
 
-运行 `./hl setup` 查看环境组。选择 `default` 安装默认环境，`dex5s` 安装灵巧手，`chrono` 安装自动泊车，`all` 安装全部已登记的环境。例如 `./hl setup all`。
+运行 `./hl setup` 查看环境组。选择 `dex5s` 安装灵巧手，`chrono` 安装自动泊车，`all` 安装全部已登记的环境。例如 `./hl setup all`。
 
-在 `pyproject.toml` 的 `[tool.hl-lab.groups]` 下按环境列出安装脚本所属的项目 ID。共用同一安装脚本的环境只会执行一次该脚本。`tool.hl-lab.default` 列出默认组名，`all` 自动汇总全部组。
+在 `pyproject.toml` 的 `[tool.hl-lab.groups]` 下按环境列出安装脚本所属的项目 ID。共用同一安装脚本的环境只会执行一次该脚本。`all` 自动汇总全部组。
 
 Git 只保存可复用的项目和软件。data/ 下的会话、数据库、录屏和报告，以及本机 Codex 对话均不随仓库迁移。请单独备份需要保留的记录。
 

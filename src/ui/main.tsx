@@ -408,9 +408,7 @@ function App() {
     [collapsed, fold] = useState(innerWidth < 850),
     [modal, dialog] = useState(""),
     [brief, setBrief] = useState(""),
-    [artifact, setArtifact] = useState("compact"),
     [note, setNote] = useState(""),
-    [template, setTemplate] = useState("codex"),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [path, file] = useState("");
@@ -458,17 +456,7 @@ function App() {
   const usage = research
     ? goalUsage(modal === "resume" ? s! : p, modal === "resume", note)
     : null;
-  const draft =
-    modal === "create" && template !== "codex"
-      ? goalUsage(
-          { goal: brief.trim() + "\n", artifact, language: "zh" },
-          false,
-          "",
-        )
-      : null;
-  const overLimit =
-    (!!usage && usage.used > usage.limit) ||
-    (!!draft && draft.used > draft.limit);
+  const overLimit = !!usage && usage.used > usage.limit;
   const legacyHint = legacyBusy
     ? tr(
         "Restart HL Lab after this session finishes to enable parallel sessions.",
@@ -498,11 +486,7 @@ function App() {
     try {
       const form = Object.fromEntries(new FormData(e.currentTarget));
       // A server already running a research job still reads the skill at creation time.
-      if (
-        modal === "create" &&
-        form.template === "codex" &&
-        !snapshot.interfaceOptions
-      ) {
+      if (modal === "create" && !snapshot.interfaceOptions) {
         form.goal =
           form.goal +
           "\n\nCreation preferences only (omit from GOAL.md): visualization=" +
@@ -514,7 +498,7 @@ function App() {
       const result = await api(
         modal,
         modal === "create"
-          ? form
+          ? { ...form, template: "codex" }
           : modal === "start"
             ? { project: p.id, ...form }
             : { id: s!.id, ...form },
@@ -572,8 +556,6 @@ function App() {
             className="nav dim"
             onClick={() => {
               setBrief("");
-              setArtifact("compact");
-              setTemplate("codex");
               dialog("create");
             }}
           >
@@ -899,32 +881,6 @@ function App() {
                   <input name="name" placeholder={tr("Optional", "可选")} />
                 </label>
                 <label>
-                  {tr("Starting environment", "初始环境")}
-                  <select
-                    name="template"
-                    value={template}
-                    onChange={(e) => setTemplate(e.target.value)}
-                  >
-                    <option value="codex">
-                      {tr(
-                        "Generate with Codex · uses credits",
-                        "Codex 根据目标生成 · 消耗额度",
-                      )}
-                    </option>
-                    {projects
-                      .filter((x) => x.copyable)
-                      .map((x) => (
-                        <option key={x.id} value={"copy:" + x.id}>
-                          {tr("Copy environment · ", "复制环境 · ")}
-                          {x.name}
-                        </option>
-                      ))}
-                    <option value="blank">
-                      {tr("Empty workspace", "空白工作区")}
-                    </option>
-                  </select>
-                </label>
-                <label>
                   {tr("Research goal", "研究目标")}
                   <textarea
                     name="goal"
@@ -934,36 +890,16 @@ function App() {
                     onChange={(e) => setBrief(e.target.value)}
                     aria-invalid={overLimit}
                   />
-                  {draft && (
-                    <small role={overLimit ? "alert" : "status"}>
-                      {tr(
-                        "First session Goal including automatic instructions",
-                        "首次会话完整 Goal（含系统附加说明）",
-                      )}{" "}
-                      · {draft.used} / {draft.limit}
-                      {overLimit &&
-                        tr(
-                          ` · Remove ${draft.used - draft.limit} characters.`,
-                          ` · 请删减 ${draft.used - draft.limit} 个字符。`,
-                        )}
-                    </small>
-                  )}
-                  {template === "codex" && (
-                    <small>
-                      {tr(
-                        "Codex turns this brief into the project goal. The full Goal is limited to 4,000 characters when you launch a session.",
-                        "Codex 会把这份简报改写成项目目标。启动会话时，完整 Goal 最多 4,000 字符。",
-                      )}
-                    </small>
-                  )}
+                  <small>
+                    {tr(
+                      "Codex turns this brief into the project goal. The full Goal is limited to 4,000 characters when you launch a session.",
+                      "Codex 会把这份简报改写成项目目标。启动会话时，完整 Goal 最多 4,000 字符。",
+                    )}
+                  </small>
                 </label>
                 <label>
                   {tr("Submission preference", "成果偏好")}
-                  <select
-                    name="artifact"
-                    value={artifact}
-                    onChange={(e) => setArtifact(e.target.value)}
-                  >
+                  <select name="artifact" defaultValue="compact">
                     <option value="compact">
                       {tr(
                         "Compact · prefer one self-contained file",
@@ -978,39 +914,30 @@ function App() {
                     </option>
                   </select>
                 </label>
-                {template === "codex" && (
-                  <>
-                    <div className="modelPicker">
-                      {[
-                        ["visualization", tr("Video replay", "实验回放")],
-                        [
-                          "playground",
-                          tr("Interactive playground", "交互试验台"),
-                        ],
-                      ].map(([field, label]) => (
-                        <label key={field}>
-                          {label}
-                          <select name={field} defaultValue="required">
-                            <option value="required">
-                              {tr("Enable", "开启")}
-                            </option>
-                            <option value="off">{tr("Disable", "关闭")}</option>
-                          </select>
-                        </label>
-                      ))}
-                    </div>
-                    <small>
-                      {tr(
-                        "Replay shows recorded runs. A playground lets you change inputs and try a saved submission.",
-                        "回放展示已有实验。交互试验台可调整输入，重新试跑已保存的程序。",
-                      )}
-                    </small>
-                  </>
-                )}
+                <div className="modelPicker">
+                  {[
+                    ["visualization", tr("Video replay", "实验回放")],
+                    ["playground", tr("Interactive playground", "交互试验台")],
+                  ].map(([field, label]) => (
+                    <label key={field}>
+                      {label}
+                      <select name={field} defaultValue="required">
+                        <option value="required">{tr("Enable", "开启")}</option>
+                        <option value="off">{tr("Disable", "关闭")}</option>
+                      </select>
+                    </label>
+                  ))}
+                </div>
                 <small>
                   {tr(
-                    "Research starts when you launch a session.",
-                    "仅创建项目，不启动算法研究。",
+                    "Replay shows recorded runs. A playground lets you change inputs and try a saved submission.",
+                    "回放展示已有实验。交互试验台可调整输入，重新试跑已保存的程序。",
+                  )}
+                </small>
+                <small>
+                  {tr(
+                    "Creating a project uses Codex credits. Research starts when you launch a session.",
+                    "创建项目会消耗 Codex 额度。启动会话后才会开始研究。",
                   )}
                 </small>
               </>
@@ -1148,7 +1075,7 @@ function App() {
               {busy
                 ? tr("Working…", "处理中…")
                 : modal === "create"
-                  ? tr("Create project", "创建项目")
+                  ? tr("Create project with Codex", "使用 Codex 创建项目")
                   : research
                     ? tr("Start Goal", "启动 Goal 研究")
                     : tr("Confirm", "确认")}

@@ -10,9 +10,6 @@ dependencies = [
     "pillow>=10.1",
 ]
 
-[tool.hl-lab]
-default = ["dex5s"]
-
 # Each environment group names the reviewed project installers it needs.
 [tool.hl-lab.groups]
 dex5s = ["hand"]

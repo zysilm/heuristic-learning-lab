@@ -30,13 +30,12 @@ def install_projects(project):
 
 def setup_groups():
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    settings = config["tool"]["hl-lab"]
-    groups = settings["groups"]
-    return {"default": settings["default"], **{g: [g] for g in groups}, "all": list(groups)}, groups
+    return config["tool"]["hl-lab"]["groups"]
 
 
 def setup_arguments(parser):
-    choices, groups = setup_groups()
+    groups = setup_groups()
+
     def label(project):
         meta = ROOT / "projects" / project / "project.toml"
         if not meta.is_file():
@@ -45,27 +44,29 @@ def setup_arguments(parser):
 
     parser.formatter_class = argparse.RawDescriptionHelpFormatter
     parser.description = "Environment groups\n" + "\n".join(
-        f"  {name:12} {', '.join(map(label, groups[name]) if name in groups else members)}"
-        for name, members in choices.items()
+        f"  {name:12} {', '.join(map(label, members) if name != "all" else members)}"
+        for name, members in {**groups, "all": list(groups)}.items()
     )
     parser.add_argument("group", nargs="?", help="Choose a group to install, or omit to list groups")
 
 
 def resolve_group(name):
-    choices, groups = setup_groups()
-    if name in choices:
-        return list(dict.fromkeys(p for g in choices[name] for p in groups[g]))
+    groups = setup_groups()
+    if name == "all":
+        return list(dict.fromkeys(p for members in groups.values() for p in members))
+    if name in groups:
+        return groups[name]
     if ID.fullmatch(name) and (PROJECTS / name / "project.toml").is_file():
         return None  # Explicitly selected local project.
-    raise ValueError(f"Unknown group {name!r}. Choose from {', '.join(choices)}.")
+    raise ValueError(f"Unknown group {name!r}. Choose from {', '.join(groups)}, all.")
 
 
-def prepare(group="default"):
+def prepare(group):
     selected = resolve_group(group)
     project = group if selected is None else None
     trusted = selected if selected is not None else resolve_group("all")
     if INSTALLED:
-        if project or group in ("default", "all"):
+        if project or group == "all":
             install_projects(project)
         else:
             for name in trusted:

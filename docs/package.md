@@ -2,14 +2,13 @@
 
 Run experiments with Codex in a local browser dashboard. Follow runs, watch simulation replays and compare the programs submitted in different rounds.
 
-Install the Codex CLI, sign in and put FFmpeg and curl on your PATH. Then run the following commands.
+Install the Codex CLI, sign in and put FFmpeg and curl on your PATH. Choose one setup command.
 
-```sh
-hl setup default
-hl
-```
+- `hl setup dex5s` for Dex5-S pen spinning
+- `hl setup chrono` for autonomous parallel parking
+- `hl setup all` for both simulators
 
-Run `hl setup` to list groups. Use `hl setup all` instead of `hl setup default` to include Chrono parking alongside the default hand simulator. This downloads several GB of dependencies. Automatic micromamba installation is available on Apple Silicon. Other platforms require micromamba on PATH and a compatible PyChrono build. The dashboard opens at http://127.0.0.1:8765. Use `hl --no-browser` to leave the browser closed.
+Run `hl` to open the dashboard at http://127.0.0.1:8765.
 
 Playground and evaluation run policies with your local permissions. Linux and Windows support for the dashboard and simulations is experimental. Run only trusted projects. Research uses your Codex allowance.
 

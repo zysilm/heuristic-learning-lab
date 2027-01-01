@@ -65,7 +65,7 @@ def check(directory, wheel):
     sentinel.parent.mkdir(exist_ok=True)
     sentinel.write_text("keep")
     for _ in range(2):
-        result = run(app, "setup", "default", ok=False)
+        result = run(app, "setup", "dex5s", ok=False)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
     assert sentinel.read_text() == "keep"
@@ -77,6 +77,9 @@ def check(directory, wheel):
         "from arena import world; import numpy as np\nwith world(1,seed=1) as w: w.step(np.zeros((1,22)))",
         cwd=hand / "workspace",
     )
+    assert not chrono.exists()
+    # Add the parking fixture for browser checks without downloading PyChrono.
+    run(python, "-c", "from hl_lab.prepare import install_projects; install_projects('chrono')")
     assert (chrono / "visualization/film.html").is_file()
     assert not (chrono / "workspace/chrono.ready").exists()
     run(

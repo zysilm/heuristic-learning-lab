@@ -50,7 +50,7 @@ jobs:
       - name: Exercise sessions, snapshots and simulators
         run: |
           uv sync --locked --no-install-project
-          uv run --no-sync python -B -m src.prepare default
+          uv run --no-sync python -B -m src.prepare dex5s
           uv run --no-sync python -B -m unittest discover -s tests
           uv run --no-sync python -B -m unittest discover -s projects/chrono/tests
           uv run --no-sync python -B -m unittest projects.hand.tests.test_environment projects.hand.tests.test_gallery projects.hand.playground.test_playground

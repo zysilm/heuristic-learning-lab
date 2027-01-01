@@ -269,6 +269,8 @@ class Handler(BaseHTTPRequestHandler):
                 playgrounds.close(o["token"])
                 return self.reply({})
             if self.path == "/api/create":
+                if o.get("template") != "codex":
+                    raise ValueError("Use Codex to create a project.")
                 return self.reply(lab.create(o))
             settings = {"model": o.get("model", ""), "effort": o.get("effort", "")}
             if self.path == "/api/start":

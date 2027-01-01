@@ -46,18 +46,13 @@ git clone https://github.com/zysilm/heuristic-learning-lab.git
 cd heuristic-learning-lab
 ```
 
-Install the default environment (currently the Dex5-S hand) and open the dashboard.
+Choose one setup command. In Windows PowerShell, use `.\hl.cmd` in place of `./hl`.
 
-```bash
-./hl setup default
-./hl
-```
+- `./hl setup dex5s` installs the Dex5-S pen spinning simulator.
+- `./hl setup chrono` installs the parallel parking simulator.
+- `./hl setup all` installs both simulators.
 
-Run `./hl setup` to list environment groups. For parking alone, use `./hl setup chrono`. For both simulators, use `./hl setup all`. Pick one setup command.
-
-In Windows PowerShell, replace `./hl` with `.\hl.cmd`. After the first setup, just run `./hl`.
-
-**Chrono requirements**  Chrono needs several GB for a separate PyChrono environment, vehicle assets and a browser for rendering replays. Setup reuses Chrome when available. The 3D viewer requires WebGL 2. Chrono setup has been tested on Apple Silicon Macs. Other platforms need `micromamba` on PATH and a compatible PyChrono 10.0.0 build. Linux and Windows support is experimental.
+Run `./hl` to open the dashboard.
 
 ### Run an experiment
 
@@ -74,7 +69,7 @@ Use **中文** in the sidebar to switch the interface language. Project instruct
 
 ## Create a project
 
-Choose **New project** to generate an environment with Codex, copy an existing environment or start empty. **Compact** favors a small self-contained program. **Flexible** lets the project define the submission format. Video replay and Playground are enabled by default for Codex-generated projects.
+Choose **New project**, describe your research goal and click **Create project with Codex**. **Compact** favors a small self-contained program. **Flexible** lets the project define the submission format. Video replay and Playground are enabled by default.
 
 For a more involved experiment, start with the [project skill](.agents/skills/create-project/SKILL.md) in Codex.
 

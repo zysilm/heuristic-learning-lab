@@ -46,18 +46,13 @@ git clone https://github.com/zysilm/heuristic-learning-lab.git
 cd heuristic-learning-lab
 ```
 
-安装默认环境并启动网页。当前默认环境为 Dex5-S 灵巧手。
+任选一条安装命令。Windows PowerShell 下将 `./hl` 换成 `.\hl.cmd`。
 
-```bash
-./hl setup default
-./hl
-```
+- `./hl setup dex5s` 安装 Dex5-S 灵巧手转笔环境
+- `./hl setup chrono` 安装自动泊车环境
+- `./hl setup all` 安装全部环境
 
-运行 `./hl setup` 查看所有环境组。只做自动泊车时用 `./hl setup chrono`，两个环境都需要时用 `./hl setup all`。任选一条安装命令即可。
-
-Windows PowerShell 下将 `./hl` 换成 `.\hl.cmd`。安装只需一次，以后直接运行 `./hl` 即可。
-
-**Chrono 安装说明**　Chrono 使用独立的 PyChrono 环境、车辆资源和渲染回放的浏览器，需要数 GB 磁盘空间。安装时会优先复用本机 Chrome。3D 回放需要 WebGL 2。已在 Apple Silicon Mac 上验证 Chrono 安装流程，其他平台需在 PATH 中提供 `micromamba`，并有可用的 PyChrono 10.0.0 构建。Linux 和 Windows 支持仍在测试中。
+运行 `./hl` 启动网页。
 
 ### 开始实验
 
@@ -74,7 +69,7 @@ Windows PowerShell 下将 `./hl` 换成 `.\hl.cmd`。安装只需一次，以后
 
 ## 创建项目
 
-点击 **新建项目**，可以让 Codex 生成实验环境、复制已有环境或从空白工作区开始。**极简程序** 优先单文件提交，**自由形式** 由项目定义交付格式。用 Codex 生成项目时，视频回放和交互试验台默认开启，可分别关闭。
+点击 **新建项目**，填写研究目标，再点击 **使用 Codex 创建项目**。**极简程序** 优先单文件提交，**自由形式** 由项目定义交付格式。视频回放和交互试验台默认开启，可分别关闭。
 
 复杂实验可以先在仓库中使用 Codex 的 [项目创建技能](.agents/skills/create-project/SKILL.md) 讨论方案。
 
