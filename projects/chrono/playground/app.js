@@ -16,6 +16,7 @@ let scene,
   running = false,
   pose,
   frames = [],
+  steering = [],
   policy,
   i = 0,
   raf = 0,
@@ -112,7 +113,8 @@ function preview() {
     slider.value = pose[k];
     out.value = pose[k].toFixed(2) + (k === 3 ? "°" : " m");
   });
-  frames = [[pose[0] + pose[1], pose[2], pose[3] * rad, 0, 0, 0, 0]];
+  frames = [[pose[0] + pose[1], pose[2], pose[3] * rad, 0, 0, 0, 0, 1, 0, 1]];
+  steering = [0];
   scene.setup(pose[0], frames);
   status = "";
   i = 0;
@@ -219,7 +221,8 @@ canvas.onwheel = (e) => {
   draw();
 };
 function draw() {
-  const [, , h, v, d, shifts, hold] = frames[i];
+  const [, , h, v, d, shifts, hold, gear, gas, brake] = frames[i];
+  const turn = steering[i];
   scene.draw(i, view);
   $("status").textContent = !policy
     ? "Preview only"
@@ -234,14 +237,21 @@ function draw() {
             : "Stopped";
   $("clock").value = (i / 10).toFixed(1) + " s";
   $("seek").value = i;
+  // Positive commands turn left. The icon indicates input, not a measured shaft angle.
+  $("wheel").style.transform = `rotate(${-135 * turn}deg)`;
+  $("gear").dataset.reverse = String(gear === -1);
+  $("gasFill").style.transform = `scaleY(${gas})`;
+  $("brakeFill").style.transform = `scaleY(${brake})`;
+  const percent = Math.round(Math.abs(turn) * 100);
   for (const [key, value] of Object.entries({
-    v: v.toFixed(2) + " m/s",
+    v: (Math.abs(v) < 0.005 ? 0 : v).toFixed(2),
+    steer: percent ? (turn > 0 ? "L " : "R ") + percent + "%" : "0%",
     d: (d / rad).toFixed(1) + "°",
     h: (h / rad).toFixed(1) + "°",
     shifts,
-    throttle: Math.round((frames[i][8] || 0) * 100) + "%",
-    brake: Math.round((frames[i][9] || 0) * 100) + "%",
-    gear: frames[i][7] === -1 ? "R" : "D",
+    throttle: Math.round(gas * 100) + "%",
+    brake: Math.round(brake * 100) + "%",
+    gear: gear === -1 ? "R" : "D",
     hold: (hold / 10).toFixed(1) + " s",
   }))
     $(key).textContent = value;
@@ -284,6 +294,7 @@ $("run").onclick = async () => {
     });
     if (token !== revision) return;
     frames = result.frames;
+    steering = result.steering;
     scene.setup(pose[0], frames);
     status = result.status;
     canvas.classList.remove("editable", "grabbable");
@@ -292,7 +303,7 @@ $("run").onclick = async () => {
       outcomes[status] +
       " · " +
       ((frames.length - 1) / 10).toFixed(1) +
-      " s · Direction changes: " +
+      " s · Drive shifts: " +
       frames.at(-1)[5];
     const q = result.quality;
     const metrics = [
@@ -301,7 +312,22 @@ $("run").onclick = async () => {
       "Extra width " + q.extra_width_m.toFixed(2) + " m",
     ];
     $("points").hidden = true;
-    if (q.score_version === 2) {
+    if (q.score_version === 3) {
+      metrics.push(
+        "Front / rear space " +
+          q.front_gap_m.toFixed(2) +
+          " / " +
+          q.rear_gap_m.toFixed(2) +
+          " m",
+        "Gap difference " + Math.round(100 * q.gap_difference_m) + " cm",
+        "Peak lateral / longitudinal acceleration " +
+          q.peak_lateral_mps2.toFixed(2) +
+          " / " +
+          q.peak_longitudinal_mps2.toFixed(2) +
+          " m/s²",
+      );
+    }
+    if (q.score_version === 2 || q.score_version === 3) {
       $("result").textContent += " · " + q.score.toFixed(1) + " / 100";
       metrics.push(
         "Final curb gap (front / rear) " +
@@ -315,12 +341,12 @@ $("run").onclick = async () => {
       if (status === "success") {
         $("points").replaceChildren();
         for (const [name, max] of Object.entries({
-          Changes: 25,
-          Time: 20,
+          Changes: q.score_version === 3 ? 20 : 25,
+          Time: q.score_version === 3 ? 15 : 20,
           Clearance: 20,
           Width: 15,
-          Placement: 10,
-          Smoothness: 10,
+          Placement: q.score_version === 3 ? 15 : 10,
+          Smoothness: q.score_version === 3 ? 15 : 10,
         })) {
           const item = document.createElement("div");
           const value = document.createElement("b");
@@ -373,10 +399,13 @@ async function init() {
   $("status").textContent = "Loading Chrono meshes…";
   const { createScene } = await import("./scene.js");
   scene = await createScene(canvas);
-  const { policies } = await api("./policies");
+  const { policies, version } = await api("./policies");
   [policy] = policies;
   $("rules").textContent =
-    "Chrono Sedan · Stop inside for 0.5 s within 3° and 30 cm of the curb. Mirrors count against other cars. Aim for 30 cm clearance. Keep speed below 3 m/s.";
+    "Chrono Sedan · Brake and hold inside for 0.5 s within 3° and 30 cm of the curb. Mirrors count against other cars. Aim for 30 cm clearance. Keep speed below 3 m/s." +
+    (version === 3
+      ? " Allow for creep in D and R. Aim for a final gap difference of 10 cm or less."
+      : "");
   $("policy").textContent = policy
     ? "Saved policy · policy.py"
     : "No saved policy";

@@ -1,9 +1,0 @@
-# Autonomous Parallel Parking (old)
-
-Design, implement and validate a deterministic Python controller for parallel parking between two stationary cars from randomized starting positions. Every 0.1 seconds, use the observations in TASK.md to choose a steering angle and acceleration. Any contact with a parked car or the curb immediately fails the trial. Stop fully inside the space, facing forward within 3 degrees of parallel, with both curb-side body corners within 30 cm of the curb. Hold this position for 0.5 seconds.
-
-Maximize success on unseen scenarios. At similar success rates, maximize the combined driving score in TASK.md. Use few direction changes and finish promptly. Aim for at least 30 cm of clearance from both parked cars throughout and minimize how far the body swings into the road beyond its initial outer edge. Align with the adjacent cars, balance the front and rear gaps, and move smoothly. Prefer smaller code last.
-
-Choose your own methods, experiments and intermediate metrics. Learn exclusively from interactions with the supplied local simulator. Do not use neural networks, gradient descent, external data, existing parking implementations, human demonstrations or reference solutions. Follow TASK.md.
-
-Deliver one self-contained file at freeze/nominal/policy.py. Compression and obfuscation are allowed. Count all task-specific runtime data toward file size. Freeze the candidate before validating it on at least 1,000 fresh scenarios excluded from development. Report in English. Include reproduction commands, seed ranges, outcomes, success rate with a 95% confidence interval, mean score and its six components, file size and failure analysis. Report typical and worst-case parking time, direction changes, vehicle clearance, extra road width, final placement and control variation. Separate development from fresh validation, explain tradeoffs and save a replay for review. Limit conclusions to this simulation.

@@ -27,11 +27,11 @@ Repository = "https://github.com/zysilm/heuristic-learning-lab"
 [tool.hatch.build]
 only-include = [
     "src", "schemas", ".agents/skills/create-project",
-    "projects/hand", "projects/parking",
+    "projects/hand", "projects/chrono",
 ]
 exclude = [
     "**/__pycache__", "**/*.pyc", "**/.DS_Store", "**/.hl-preview",
-    "projects/hand/workspace/plant", "projects/*/tests", "**/test_*.py",
+    "projects/chrono/workspace/chrono.ready", "projects/hand/workspace/plant", "projects/*/tests", "**/test_*.py",
     "src/ui", "src/dist",
 ]
 

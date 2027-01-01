@@ -63,6 +63,53 @@
               height="700"
               aria-label="3D scene. Drag the road to orbit and scroll to zoom. Drag the blue car or use the position sliders."
             ></canvas>
+            <div
+              class="dash"
+              role="group"
+              aria-label="Vehicle controls and speed"
+            >
+              <div class="drive">
+                <b id="gear" aria-label="Gear">D</b>
+                <div>Speed · m/s<b id="v">0.00</b></div>
+              </div>
+              <div
+                class="turn"
+                title="Applied steering input after rate limiting. Left or right as a percentage of maximum input."
+              >
+                <svg id="wheel" viewBox="0 0 64 64" aria-hidden="true">
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="28"
+                    fill="none"
+                    stroke="#d7e5ed"
+                    stroke-width="6"
+                  />
+                  <path
+                    d="M5 26 Q32 20 59 26 L58 32 Q39 31 36 45 L35 59 H29 L28 45 Q25 31 6 32Z"
+                    fill="#9bb3c4"
+                  />
+                  <circle
+                    cx="32"
+                    cy="31"
+                    r="10"
+                    fill="#284358"
+                    stroke="#c3d6e3"
+                    stroke-width="2"
+                  />
+                  <path d="M32 1V9" stroke="#52efcd" stroke-width="5" />
+                </svg>
+                <div>Steering<b id="steer">0%</b></div>
+              </div>
+              <div class="pedal stop">
+                <div class="pad" aria-hidden="true"><i id="brakeFill"></i></div>
+                <div>Brake<b id="brake">100%</b></div>
+              </div>
+              <div class="pedal gas">
+                <div class="pad" aria-hidden="true"><i id="gasFill"></i></div>
+                <div>Throttle<b id="throttle">0%</b></div>
+              </div>
+            </div>
             <div class="legend">
               <span>Your car</span><span>Parking space</span
               ><span>Chassis path</span>
@@ -94,12 +141,8 @@
             </select>
           </section>
           <section class="stats">
-            <div>Speed<b id="v"></b></div>
-            <div>Steering<b id="d"></b></div>
+            <div>Front wheel angle<b id="d"></b></div>
             <div>Heading<b id="h"></b></div>
-            <div>Drive<b id="gear"></b></div>
-            <div>Throttle<b id="throttle"></b></div>
-            <div>Brake<b id="brake"></b></div>
             <div>Shifts<b id="shifts"></b></div>
             <div>Hold<b id="hold"></b></div>
           </section>

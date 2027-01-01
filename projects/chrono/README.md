@@ -1,16 +1,16 @@
 # Autonomous Parallel Parking
 
-Research ground-truth, closed-loop parking with a Project Chrono Sedan on a flat road. This optional project keeps [Autonomous Parallel Parking (old)](../parking/README.md) available for fast experiments. The two projects share the six-component driving score and the 0.5 percentage point success tolerance. Their dynamics, action interfaces and scenarios differ. Do not rank controllers across these projects.
+Research ground-truth, closed-loop parking with a Project Chrono Sedan on a flat road. The V3 score rewards fewer accepted shifts, prompt parking, clearance, limited road use, even final gaps and smooth motion. A simulated idle input produces creep in both directions. An optional finish flag allows temporary stops before the final braked hold. Use fresh sessions for this revision. Earlier scores are not comparable.
 
 ## Setup
 
 From the repository root with HL Lab already installed, run `.venv/bin/python -B -m src.prepare chrono`. A fresh source checkout can use `./hl setup chrono`. Only explicitly requested setup installs this optional environment. On Apple Silicon the installer verifies the micromamba 2.10.0 executable and selects the tested PyChrono 10.0.0 Python 3.12 build. Allow several GB for installation and package caches. Other platforms require micromamba and a matching conda package, and have not been tested. Python, Chrono and assets live in data/chrono/env. The physics run on CPU. The 3D viewer requires WebGL 2 and FFmpeg with libx264 on PATH. Setup verifies the Three.js 0.179.1 package and retains its MIT license under `data/chrono/three-0.179.1/`. It installs Playwright in a separate `data/chrono/viewer/` environment. Background rendering uses local Chrome or Playwright Chromium, downloading Chromium during setup if needed. No external service is required for replay.
 
-The [Sedan](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_models/vehicle/sedan) provides the dynamics, [TMeasy](https://api.projectchrono.org/10.0.0/wheeled_tire.html) models tire response, and the [collision asset](https://github.com/projectchrono/chrono/blob/10.0.0/data/vehicle/sedan/sedan_chassis_col.obj) supplies a convex hull. Vehicle dimensions are rounded conservatively. The dimensions of fixed mirror boxes and parking tolerances are experimental assumptions. Slot lengths increase by the 32 cm increase in nominal body length. The chassis reference replaces the rear axle as the position anchor. Initial y leaves room for mirrors. Body and mirror clearances affect driving scores. Project Chrono is distributed separately under its [own license](https://github.com/projectchrono/chrono/blob/10.0.0/LICENSE).
+The [Sedan](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_models/vehicle/sedan) provides the dynamics, [TMeasy](https://api.projectchrono.org/10.0.0/wheeled_tire.html) models tire response, and the [collision asset](https://github.com/projectchrono/chrono/blob/10.0.0/data/vehicle/sedan/sedan_chassis_col.obj) supplies a convex hull. Vehicle dimensions are rounded conservatively. The dimensions of fixed mirror boxes and parking tolerances are experimental assumptions. Positions use the chassis reference. Initial y leaves room for mirrors. Body and mirror clearances affect driving scores. Project Chrono is distributed separately under its [own license](https://github.com/projectchrono/chrono/blob/10.0.0/LICENSE).
 
 ## Research
 
-Start a new session in **Autonomous Parallel Parking**. The [goal](GOAL.md) and [task](workspace/TASK.md) specify research constraints, normalized steering and pedal commands, direction selection and scoring. Run `python run.py my_script.py` from the session workspace. Verify the installation with `python workspace/run.py tests/test_chrono.py` from the project directory. Simulation is substantially more expensive than in V2. Review generated code before running it.
+Start a new session in **Autonomous Parallel Parking**. The [goal](GOAL.md) and [task](workspace/TASK.md) specify research constraints, normalized steering and pedal commands, direction selection and scoring. Run `python run.py my_script.py` from the session workspace. Verify the installation with `python workspace/run.py tests/test_chrono.py` from the project directory. Use a source checkout for the tests. Review generated code before running it.
 
 ## Evaluate a frozen submission
 
@@ -46,7 +46,7 @@ Open **Playground** in a session, choose a round and confirm project trust. HL L
 3. Drag the road to orbit and scroll or use **+** and **−** to zoom. Select **Top** for an overhead view or switch to **Front** or **Rear** to inspect clearances. Select **Orbit** to restore the default camera.
 4. Choose **Run parking trial** to execute a reviewed policy in a separate Python process with your local permissions and a 50-second wall-clock timeout. Pause, change speed or scrub through the replay. **Edit start** retains the custom pose. Changing rounds resets the scene.
 
-Trials use the session's `parking.Env` and leave saved trajectories and official scores unchanged.
+The steering dial shows the applied input after rate limiting. The pedal bars show driver commands, excluding simulated idle drive. Results include final front and rear gaps and peak acceleration on each axis. Trials use the session's `parking.Env` and leave saved trajectories and official scores unchanged.
 
 ## Scope
 

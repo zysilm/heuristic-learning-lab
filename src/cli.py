@@ -46,7 +46,7 @@ def main():
             return
         if runtime.INSTALLED and not runtime.projects():
             parser.error(
-                "Run 'hl setup' first, or 'hl setup parking' for parking only."
+                "Run 'hl setup' first, or 'hl setup chrono' for parking only."
             )
         from .server import serve
 

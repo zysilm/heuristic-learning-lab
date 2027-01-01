@@ -334,3 +334,117 @@ canvas.dragging {
 .road canvas.onboard {
   cursor: auto;
 }
+
+.road {
+  container-type: inline-size;
+}
+.dash {
+  display: grid;
+  grid-template-columns: 1.15fr 1.15fr 1fr 1fr;
+  margin: 0 14px 12px;
+  padding: 14px 0;
+  background: #0e2232;
+  border: 1px solid #304b5e;
+  border-radius: 12px;
+  color: #adc5d4;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.dash > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.6cqw, 16px);
+}
+.dash > div + div {
+  border-left: 1px solid #304b5e;
+}
+.dash b {
+  display: block;
+  color: #f5fbff;
+  font-size: clamp(16px, 2.6cqw, 21px);
+}
+#gear {
+  display: grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.8em;
+  font-size: clamp(20px, 3cqw, 25px);
+  color: #64f3d0;
+  background: #153f43;
+  border: 1px solid #387a74;
+  border-radius: 8px;
+}
+#gear[data-reverse="true"] {
+  color: #ffd28b;
+  background: #493825;
+  border-color: #896334;
+}
+.drive > div,
+.turn > div {
+  min-width: 6em;
+}
+#wheel {
+  width: clamp(40px, 7cqw, 58px);
+}
+.pedal > div:last-child {
+  min-width: 4.5em;
+}
+.pad {
+  position: relative;
+  height: 50px;
+  width: 20px;
+  background: #314b5f;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.stop .pad {
+  width: 36px;
+  height: 38px;
+}
+.pad i,
+.pad::after {
+  position: absolute;
+  inset: 0;
+}
+.pad i {
+  transform: scaleY(0);
+  transform-origin: bottom;
+  background: #52efbd;
+}
+.stop i {
+  background: #ff886e;
+}
+.pad::after {
+  content: "";
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 5px,
+    #0e223277 5px 7px
+  );
+  inset: 3px;
+}
+@container (max-width: 570px) {
+  .dash {
+    grid-template-columns: repeat(4, 1fr);
+    margin-inline: 6px;
+    font-size: 11px;
+    padding: 9px 0;
+  }
+  .dash > div {
+    flex-direction: column;
+    text-align: center;
+    justify-content: flex-end;
+  }
+  .dash > div > div:last-child {
+    min-width: 0;
+  }
+  .stop .pad {
+    width: 31px;
+    height: 27px;
+  }
+  .gas .pad {
+    width: 16px;
+    height: 36px;
+  }
+}

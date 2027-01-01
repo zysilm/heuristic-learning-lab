@@ -64,7 +64,11 @@ class Sedan:
             tr.SetDriveMode(tr.DriveMode_FORWARD if gear == 1 else tr.DriveMode_REVERSE)
             self.gear = gear
         self.inputs.m_steering = steering
-        self.inputs.m_throttle = throttle
+        # Idle drive through the existing engine map. Fade with speed and brake
+        # pressure. Never assign vehicle velocity or override a stronger pedal.
+        speed = max(0.0, gear * self.car.GetSpeed())
+        idle = 0.14 * max(0.0, 1 - speed / 1.25) * max(0.0, 1 - brake / 0.15)
+        self.inputs.m_throttle = max(throttle, idle)
         self.inputs.m_braking = brake
 
     def tick(self):
@@ -75,6 +79,10 @@ class Sedan:
     def pose(self):
         p = self.car.GetPos()
         return p.x, p.y, self.car.GetRot().GetCardanAnglesZYX().z
+
+    def velocity(self):
+        v = self.car.GetChassisBody().GetPosDt()
+        return v.x, v.y
 
     def state(self):
         angle = (

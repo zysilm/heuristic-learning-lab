@@ -9,7 +9,7 @@ hl setup
 hl
 ```
 
-Setup prepares the bundled pen-spinning and parallel-parking projects. Use `hl setup parking` to install only the parking project. The dashboard opens at http://127.0.0.1:8765. Use `hl --no-browser` to leave the browser closed.
+Setup installs both projects and prepares the hand. Run `hl setup chrono` to prepare parallel parking separately. This downloads several GB of dependencies. Automatic micromamba installation is available on Apple Silicon. Other platforms require micromamba on PATH and a compatible PyChrono build. The dashboard opens at http://127.0.0.1:8765. Use `hl --no-browser` to leave the browser closed.
 
 Playground and evaluation run policies with your local permissions. Linux and Windows support for the dashboard and simulations is experimental. Run only trusted projects. Research uses your Codex allowance.
 

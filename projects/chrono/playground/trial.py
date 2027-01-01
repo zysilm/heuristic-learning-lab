@@ -14,9 +14,13 @@ def main():
     env = parking.Env(pose=(length, offset, y, math.radians(degrees)))
     scope = {"__name__": "policy"}
     exec(compile(source, "policy.py", "exec"), scope)  # noqa: S102 - user-reviewed policy
+    # Keep the applied, rate-limited command separate from the shared video trace.
+    steering = [env.steering]
     while env.status == "running":
         env.step(scope["act"](env.observe()))
-    json.dump(env.trace(), sys.stdout, allow_nan=False)
+        if len(env.frames) > len(steering):
+            steering.append(env.steering)
+    json.dump({**env.trace(), "steering": steering}, sys.stdout, allow_nan=False)
 
 
 if __name__ == "__main__":

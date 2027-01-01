@@ -1,7 +1,0 @@
-id = "parking"
-name = "Autonomous Parallel Parking (old)"
-language = "en"
-artifact = "compact"
-copyable = true
-visualization = "required"
-playground = "required"

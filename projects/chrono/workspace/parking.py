@@ -1,4 +1,4 @@
-"""Chrono V1 with the Parallel Parking V2 driving score."""
+"""Chrono parallel parking with idle drive and the V3 driving score."""
 
 import argparse
 import json
@@ -14,7 +14,7 @@ DT, LIMIT = 0.1, 1800
 RATE = math.radians(45)
 HALF, WIDTH = 2.46, 0.93
 TARGET_GAP, MAX_HEADING, MAX_CURB = 0.30, math.radians(3), 0.30
-SCORE_VERSION = 2
+SCORE_VERSION = 3
 # Local center and half extents. Mirrors sit above curb height.
 PARTS = ((0.0, 0.0, HALF, WIDTH), (0.75, 1.01, 0.12, 0.08), (0.75, -1.01, 0.12, 0.08))
 
@@ -105,15 +105,16 @@ class Env:
         return self.reset_pose(*scenario(seed))
 
     def reset_pose(self, L, x, y, h):
-        from vehicle import Sedan
-
         self.length = L
         self.cars = geometry(L)
         if metrics((L + x, y, h), self.cars)[0] <= 1e-12:
             raise ValueError("Start clear of the parked vehicles and curb.")
+        from vehicle import Sedan
+
         self.engine = Sedan(L + x, y, h, self.cars, PARTS)
         self.state = self.engine.state()
-        self.steps = self.hold = self.shifts = self.direction = 0
+        self.steps = self.hold = self.shifts = 0
+        self.peak_lat = self.peak_long = 0.0
         self.variation = self.accel = self.steer_rate = 0.0
         self.steering = 0.0
         self.margin, self.min_gap_m, self.start_outer_m = metrics(self.state, self.cars)
@@ -135,18 +136,28 @@ class Env:
         seconds = self.steps * DT
         # Include the return to rest, even for steering on the last tick.
         variation = self.variation + abs(self.accel) / 3 + abs(self.steer_rate) / RATE
+        front_gap, rear_gap = self.length - X - a, X - a
+        imbalance = abs(front_gap - rear_gap)
         points = {}
         if self.status == "success":
             lateral = max(abs(front - 0.18), abs(rear - 0.18))
+            # Leave room for setup and final centering. Repeated shuttling
+            # after those first two shifts costs twice as much in the exponent.
+            shift_cost = self.shifts + max(0, self.shifts - 2)
             points = {
-                "changes": 25 * 2 ** (-self.shifts / 4),
-                "time": 20 * 2 ** (-seconds / 20),
+                "changes": 20 * 2 ** (-shift_cost / 4),
+                "time": 15 * 2 ** (-seconds / 20),
                 "clearance": 10 * min(1.0, self.min_gap_m / TARGET_GAP)
                 + 10 * 2 ** (-self.close_cost_s / 0.5),
                 "width": 15 * 2 ** (-extra / 0.5),
-                "placement": 6 * max(0.0, 1 - lateral / 0.18)
-                + 4 * max(0.0, 1 - center / (self.length / 2 - a)),
-                "smoothness": 10 * 2 ** (-variation / 12),
+                "placement": 5 * max(0.0, 1 - lateral / 0.18)
+                + 10 * 2 ** (-max(0.0, imbalance - 0.10) / 0.30),
+                "smoothness": 5
+                * (
+                    2 ** (-variation / 12)
+                    + 2 ** (-max(0.0, self.peak_lat - 1.5))
+                    + 2 ** (-max(0.0, self.peak_long - 2.0))
+                ),
             }
         return {
             "score_version": SCORE_VERSION,
@@ -160,6 +171,11 @@ class Env:
             "variation": variation,
             "front_curb_m": front,
             "rear_curb_m": rear,
+            "front_gap_m": front_gap,
+            "rear_gap_m": rear_gap,
+            "gap_difference_m": imbalance,
+            "peak_lateral_mps2": self.peak_lat,
+            "peak_longitudinal_mps2": self.peak_long,
             "center_error_m": center,
             "heading_error_deg": abs(math.degrees(self.state[2])),
         }
@@ -192,18 +208,25 @@ class Env:
             raise RuntimeError("reset required")
         if (
             type(action) not in (tuple, list)
-            or len(action) != 4
+            or len(action) not in (4, 5)
+            or (len(action) == 5 and action[4] not in (0, 1))
             or any(type(n) not in (float, int) or not -1 <= n <= 1 for n in action)
             or min(action[1:3]) < 0
             or action[3] not in (-1, 1)
         ):
             self.status = "invalid"
             return self.observe(), self.status
-        target, gas, brake, gear = action
+        target, gas, brake, gear = action[:4]
+        finish = len(action) == 4 or action[4] == 1
         eng = self.engine
         old = self.state
         if abs(old[3]) > 0.05:
             gear = eng.gear
+        # Initial direction selection is free. Rejected requests and velocity
+        # oscillations during brake locking cannot add shifts.
+        if self.moved and gear != eng.gear:
+            self.shifts += 1
+        vx, vy = eng.velocity()
         self.steering += max(-0.15, min(0.15, target - self.steering))
         eng.command(self.steering, gas, brake, gear)
         last = old[:3]
@@ -227,22 +250,31 @@ class Env:
             last = now
         self.steps += 1
         self.state = eng.state()
-        x, y, _h, v, d = self.state
+        x, y, heading, v, d = self.state
         self.moved |= math.hypot(x - self.frames[0][0], y - self.frames[0][1]) >= 0.1
         if not all(map(math.isfinite, self.state)):
             self.status = "error"
             return self.observe(), self.status
+        # Project the world-space chassis COM velocity difference onto the
+        # midpoint heading to retain cornering acceleration at constant speed.
+        ux, uy = eng.velocity()
+        yaw = old[2] + math.remainder(heading - old[2], 2 * pi) / 2
+        ax, ay = (ux - vx) / DT, (uy - vy) / DT
+        self.peak_lat = max(self.peak_lat, abs(ay * cos(yaw) - ax * sin(yaw)))
+        self.peak_long = max(self.peak_long, abs(ax * cos(yaw) + ay * sin(yaw)))
         accel, rate = (v - old[3]) / DT, (d - old[4]) / DT
         self.variation += (
             abs(accel - self.accel) / 3 + abs(rate - self.steer_rate) / RATE
         )
         self.accel, self.steer_rate = accel, rate
-        if abs(v) > 0.05:
-            sign = 1 if v > 0 else -1
-            self.shifts += int(self.direction == -sign)
-            self.direction = sign
         if self.status == "running":
-            self.hold = self.hold + 1 if parked(self.state, self.length) else 0
+            holding = (
+                finish
+                and gas == 0
+                and brake >= 0.15
+                and parked(self.state, self.length)
+            )
+            self.hold = self.hold + 1 if holding else 0
             if abs(v) > 3.05:
                 self.status = "overspeed"
             elif self.hold >= 5:
@@ -282,7 +314,7 @@ def episode(controller, seed, trace=None):
 
 def summary(rows):
     if not rows or any(r.get("score_version") != SCORE_VERSION for r in rows):
-        raise ValueError("Expected a nonempty batch of version 2 trials")
+        raise ValueError("Expected a nonempty batch of version 3 trials")
     wins = [r for r in rows if r["status"] == "success"]
     n, k = len(rows), len(wins)
     p, z = k / n, 1.96
@@ -317,6 +349,11 @@ def summary(rows):
                 "time_s",
                 "front_curb_m",
                 "rear_curb_m",
+                "front_gap_m",
+                "rear_gap_m",
+                "gap_difference_m",
+                "peak_lateral_mps2",
+                "peak_longitudinal_mps2",
                 "center_error_m",
                 "heading_error_deg",
             )
@@ -331,7 +368,7 @@ def best_candidates(results):
         or len({r["n"] for r in results}) != 1
         or any(r.get("score_version") != SCORE_VERSION for r in results)
     ):
-        raise ValueError("Expected version 2 results from the same nonempty batch")
+        raise ValueError("Expected version 3 results from the same nonempty batch")
     top = max(r["wins"] for r in results)
     if not top:
         return []

@@ -57,10 +57,10 @@ def check(directory, wheel):
     assert "HL Lab" in run(app, "--version").stdout
     before = run(app, "--no-browser", ok=False)
     assert before.returncode and "hl setup" in before.stderr
-    run(app, "setup", "parking")
-    parking = home / "projects/parking"
+    run(app, "setup", "hand")
+    chrono = home / "projects/chrono"
     hand = home / "projects/hand"
-    assert parking.is_dir() and not hand.exists()
+    assert hand.is_dir() and not chrono.exists()
     sentinel = home / "data/user-note"
     sentinel.parent.mkdir(exist_ok=True)
     sentinel.write_text("keep")
@@ -77,31 +77,46 @@ def check(directory, wheel):
         "from arena import world; import numpy as np\nwith world(1,seed=1) as w: w.step(np.zeros((1,22)))",
         cwd=hand / "workspace",
     )
-    test = directory / "case"
-    test.mkdir()
-    rows = run(python, "-B", parking / "workspace/parking.py", "--seed", "7", cwd=test)
-    assert json.loads(rows.stdout.splitlines()[0])["status"] == "timeout"
-    (test / "nominal").mkdir()
-    (test / "nominal/policy.py").write_text("def act(obs): return (0,0)")
-    checked = run(
+    assert (chrono / "visualization/film.html").is_file()
+    assert not (chrono / "workspace/chrono.ready").exists()
+    run(
         python,
-        "-IB",
-        parking / "evaluation/check.py",
-        test / "nominal",
-        "--seed",
-        "7",
-        "--count",
-        "1",
+        "-B",
+        "-c",
+        "import parking; assert parking.SCORE_VERSION == 3; parking.scenario(7)",
+        cwd=chrono / "workspace",
     )
-    assert json.loads(checked.stdout.splitlines()[0])["status"] == "timeout"
-    if not shutil.which("ffmpeg"):
-        from imageio_ffmpeg import get_ffmpeg_exe
+    if "--chrono" in sys.argv:
+        run(app, "setup", "chrono")
+        test = directory / "case"
+        test.mkdir()
+        nominal = test / "nominal"
+        nominal.mkdir()
+        fixture = nominal / "policy.py"
+        fixture.write_text("def act(obs): return (-.4,.1,0,-1,0)")
+        launch = [python, "-B", chrono / "workspace/run.py", "-IB"]
+        rows = run(
+            *launch, chrono / "workspace/parking.py", fixture, "--seed", "7", cwd=test
+        )
+        assert json.loads(rows.stdout.splitlines()[0])["status"] == "collision"
+        checked = run(
+            *launch,
+            chrono / "evaluation/check.py",
+            nominal,
+            "--seed",
+            "7",
+            "--count",
+            "1",
+        )
+        assert json.loads(checked.stdout.splitlines()[0])["status"] == "collision"
+        if not shutil.which("ffmpeg"):
+            from imageio_ffmpeg import get_ffmpeg_exe
 
-        target = directory / "bin" / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
-        shutil.copy(get_ffmpeg_exe(), target)
-        env["PATH"] = str(target.parent) + os.pathsep + env["PATH"]
-    run(python, "-IB", parking / "visualization/render.py", test, test / "output")
-    assert (test / "output/parking.mp4").stat().st_size > 2000
+            target = directory / "bin" / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+            shutil.copy(get_ffmpeg_exe(), target)
+            env["PATH"] = str(target.parent) + os.pathsep + env["PATH"]
+        run(python, "-IB", chrono / "visualization/render.py", test, test / "output")
+        assert (test / "output/04 Replay.mp4").stat().st_size > 2000
 
     with subprocess.Popen(
         [app, "--port", "0", "--no-browser"],
@@ -124,7 +139,7 @@ def check(directory, wheel):
             assert get("app.js") and get("app.css")
             assert json.loads(get("api/sessions")) == []
             projects = json.loads(get("api/projects"))
-            assert {p["id"] for p in projects} == {"hand", "parking"}
+            assert {p["id"] for p in projects} == {"hand", "chrono"}
             assert all(p["renderer"] and p["playground"] for p in projects)
             conflict = run(
                 app, "--port", url.split(":")[-1].rstrip("/"), "--no-browser", ok=False
@@ -167,7 +182,8 @@ if __name__ == "__main__":
         assert "hl_lab/bundle/.agents/skills/create-project/SKILL.md" in files
         assert "hl_lab/bundle/schemas/presentation.json" in files
         assert all(
-            "/data/" not in f and not f.endswith((".mjb", ".db", ".npz", ".pyc"))
+            "/data/" not in f
+            and not f.endswith((".mjb", ".db", ".npz", ".pyc", ".ready"))
             for f in files
         )
     with tempfile.TemporaryDirectory() as tmp:

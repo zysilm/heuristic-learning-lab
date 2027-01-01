@@ -37,13 +37,15 @@ Submit only `freeze/nominal/policy.py`. Each episode executes the source in a fr
 
 Use meters, radians and seconds. The curb lies at y = 0, with the road on the positive y side. Forward along the curb is positive x. Heading increases counterclockwise from positive x and wraps to [−π, π). Forward speed and left steering are positive.
 
-Return a tuple or list of four finite Python numbers `(steering, throttle, brake, gear)`. Use normalized steering in [−1, 1] (positive left), two pedal fractions in [0, 1], and gear +1 or −1. Direction changes are ignored while absolute speed exceeds 0.05 m/s. Each control step moves the normalized steering command toward its target by at most 0.15. Invalid input ends the episode. Reset before stepping again after termination.
+Return `(steering, throttle, brake, gear)` or append an optional fifth number `finish` (0 or 1, default 1). Use a tuple or list of finite Python numbers. Set finish to 0 to defer the final hold while positioning, including temporary stops. It never moves the vehicle. Use normalized steering in [−1, 1] (positive left), two pedal fractions in [0, 1], and gear +1 or −1. Direction changes are ignored while absolute speed exceeds 0.05 m/s. Each control step moves the normalized steering command toward its target by at most 0.15. Invalid input ends the episode. Reset before stepping again after termination.
 
 ## Scenarios and dynamics
 
 Draw independently using `random.Random(seed).uniform` in order. Length L in [5.92, 7.92] m, yaw h in [−10°, 10°], chassis x offset relative to L in [0.5, 5] m, and y in [3.35 + 2.46 |sin h|, 4.4] m. Parked body centers are (−2.46, 1.11) and (L + 2.46, 1.11). The road has no outer edge.
 
 The Chrono Sedan (2.776 m axle spacing) has suspension, TMeasy tires, a mapped engine, automatic transmission and brake locking. Flat terrain friction is 0.9. Each episode begins in drive with 0.6 s of braked suspension settling before the first observation. Position and velocity can vary slightly during settling. Each 0.1 s decision advances 50 dynamics ticks of 2 ms. Use only the exact observation fields above. There are no camera inputs or measurement errors. Never consult engine internals from a submitted policy.
+
+The model approximates idle creep by applying a minimum engine input at each control boundary. With accepted direction g, signed speed v and brake fraction b, the floor is `0.14 × max(0, 1 − max(0, g × v)/1.25) × max(0, 1 − b/0.15)`. The engine gets the larger of that floor and the submitted throttle. Recorded pedal values remain the driver's commands. Brake input of 0.15 or greater cancels idle drive. Speed still follows the vehicle dynamics.
 
 ## Outcomes and ranking
 
@@ -54,23 +56,26 @@ Contact with a parked vehicle immediately fails, including mirror strikes. Chron
 To succeed, meet all of these conditions at five consecutive step ends (0.5 s).
 
 - The whole body rectangle is inside the slot. Absolute forward speed is at most 0.03 m/s to accommodate braked vehicle motion.
+- Signal finish, release throttle completely and hold at least 15% brake. Any interruption resets the hold.
 - Face forward within 3° of parallel.
 - Keep both curb-side body corners within 0.30 m of the curb. The final placement test uses body corners, excluding mirrors.
 
 The first qualifying hold ends the trial. Parking time includes all motion, pauses and the final hold. Every additional step costs time. There is no prescribed finish time. A runaway guard stops unfinished simulations at 1,800 steps (180 simulated seconds) with `timeout`. Exceeding 3.05 m/s in either direction at a control boundary yields `overspeed` (0.05 m/s numerical margin). Invalid commands yield `invalid`. Controller exceptions and independent evaluation process timeouts yield `error`. All unsuccessful trials earn zero points.
 
-### Driving score (version 2)
+### Driving score (version 3)
 
 Each success earns up to 100 points. Sum the following six components without rounding. The notation `2^x` means exponentiation. The constants set tradeoffs for this simulator.
 
 | Component | Points | Measurement |
 |---|---|---|
-| Changes | 25 × 2^(−N/4) | N sign changes of forward speed. Ignore speeds within ±0.05 m/s and the initial start. |
-| Time | 20 × 2^(−T/20) | T simulated seconds since reset, including the hold. |
+| Changes | 20 × 2^(−(N + max(0, N−2))/4) | N accepted changes between D and R after the chassis has moved at least 0.10 m from its start. Initial selection, ignored requests and brake rebound do not count. Shifts after the first two cost twice as much in the exponent. |
+| Time | 15 × 2^(−T/20) | T simulated seconds since reset, including the hold. |
 | Clearance | 10 × min(1, G/0.30) + 10 × 2^(−C/0.5) | G minimum parked-car gap in metres. C exposure to gaps below 0.30 m in seconds. |
 | Width | 15 × 2^(−W/0.50) | W additional road width in metres beyond the initial outer edge. |
-| Placement | 6 × max(0, 1−E/0.18) + 4 × max(0, 1−D/H) | E worst absolute deviation of the two final curb distances from 0.18 m. D absolute longitudinal displacement of the body center from the slot center. H half the slot length minus half the final projected body length along x. |
-| Smoothness | 10 × 2^(−V/12) | V cumulative variation of actual acceleration and steering rate. |
+| Placement | 5 × max(0, 1−E/0.18) + 10 × 2^(−max(0, B−0.10)/0.30) | E worst absolute deviation of the two final curb distances from 0.18 m. B absolute difference in metres between front and rear longitudinal gaps, measured from the projected body edges at the final stop only. |
+| Smoothness | 5 × (2^(−V/12) + 2^(−max(0, P−1.5)) + 2^(−max(0, Q−2.0))) | V cumulative control variation. P and Q are peak absolute lateral and longitudinal accelerations in m/s². |
+
+At each control step, divide the change in horizontal world velocity of the chassis center of mass by 0.1 s and resolve the vector in the vehicle frame at the midpoint yaw. Retain the largest absolute value on each axis. These comfort targets are simulator-specific. Exceeding them costs points without ending a trial. Centering is scored only at the end and is independent of entry clearance.
 
 For G use the Euclidean gap between the closest pair of vehicle rectangles, including mirrors, excluding the curb. For W track the greatest y of any body or mirror corner and subtract the initial maximum. Sample both at reset and at the midpoint and end of every completed collision-free control interval. C sums `0.1 × max(0, 1 − gap / 0.30)²` using each step's midpoint gap in metres. G includes the assigned start. These samples supplement the swept collision check.
 

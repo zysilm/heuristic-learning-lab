@@ -23,7 +23,7 @@ for line in sys.stdin:
     for k in ('slot','state'):
         obs[k]=tuple(obs[k])
     a=act(obs)
-    if type(a) not in (tuple,list) or len(a)!=4 or any(type(x) not in (float,int) for x in a):
+    if type(a) not in (tuple,list) or len(a) not in (4,5) or any(type(x) not in (float,int) for x in a):
         a=None
     print(json.dumps(a),flush=True)
 """
