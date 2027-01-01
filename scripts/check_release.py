@@ -184,6 +184,11 @@ if __name__ == "__main__":
         files = set(archive.namelist())
         assert "hl_lab/bundle/.agents/skills/create-project/SKILL.md" in files
         assert "hl_lab/bundle/schemas/presentation.json" in files
+        writing = "hl_lab/bundle/projects/handwriting/"
+        assert writing + "workspace/target.png" in files
+        assert not any(f.startswith(writing) and f.endswith(".ttf") for f in files)
+        assert writing + "workspace/dex_hand/dex_hand_noarm.skn" in files
+        assert not any(f.startswith(writing + "workspace/dex_hand/ur5e/") for f in files)
         assert all(
             "/data/" not in f
             and not f.endswith((".mjb", ".db", ".npz", ".pyc", ".ready"))

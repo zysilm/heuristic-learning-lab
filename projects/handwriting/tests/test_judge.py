@@ -1,0 +1,160 @@
+"""Neutral inputs and synthetic images only. No robot controller fixtures."""
+
+import json
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+
+
+PROJECT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT / "evaluation"))
+import judge
+import metrics
+from runner import run
+
+
+NEUTRAL = b"""import numpy as np
+from PIL import Image
+
+def reset(target):
+    global tick
+    tick = 0
+    assert target.dtype == np.uint8 and target.shape == (300, 400)
+    assert (target < 128).any()
+
+def act(obs):
+    global tick
+    assert set(obs) == {'tick', 'q', 'dq', 'torque', 'pen'}
+    assert tick == obs['tick']
+    tick += 1
+    if tick <= 3:
+        return np.zeros(34)
+"""
+
+
+class Matching(unittest.TestCase):
+    def test_custom_layout(self):
+        target = np.full((300, 400), 255, dtype=np.uint8)
+        target[150, 25:160] = 0
+        target[150, 220:355] = 0
+        cells = [("一", 0, 180), ("一", 180, 400)]
+        fixture = SimpleNamespace(ink_points=[(0., .2, 1., .9)], lifted=True, held=True,
+                                  tip_height=.003, failed="", tick=100, dt=.01)
+        ink = target < 128
+        with patch.object(metrics, "ink_mask", return_value=ink):
+            self.assertEqual(metrics.score(fixture, target, cells)["score"], 100)
+            ink[:, 180:] = False
+            row = metrics.score(fixture, target, cells)
+            self.assertEqual(row["score"], 50)
+            self.assertFalse(row["success"])
+        for invalid in ([], [("一", 0, 180)], [("一", 0, 180), ("一", 179, 400)],
+                        [("一", 0, 20), ("一", 20, 400)], [("", 0, 400)]):
+            with self.subTest(cells=invalid), self.assertRaises(ValueError):
+                metrics.compare(target, ink, invalid)
+
+    def test_cells(self):
+        target = metrics.load_target()
+        exact = target < 128
+        matches = metrics.compare(target, exact)
+        self.assertEqual([x["char"] for x in matches], list("新年好"))
+        self.assertTrue(all(x["success"] and x["f1"] == 1 for x in matches))
+        missing = exact.copy()
+        missing[:, 133:267] = False
+        self.assertEqual([g["success"] for g in metrics.compare(target, missing)],
+                         [True, False, True])
+        for bad in (np.zeros_like(exact), np.ones_like(exact), np.flipud(exact)):
+            self.assertFalse(any(g["success"] for g in metrics.compare(target, bad)))
+
+    def test_no_bridges_over_pen_lifts_or_jumps(self):
+        mask = metrics.ink_mask([
+            (.0001, .2499, 1, .000), (.0041, .2499, 1, .002),
+            (.0081, .2499, 1, .102), (.0151, .2499, 1, .104),
+        ])
+        self.assertTrue(mask[100, 200:205].all())
+        self.assertFalse(mask[100, 205:208].any())
+        self.assertFalse(mask[100, 209:215].any())
+
+    def test_physics_gates_override_perfect_image(self):
+        fixture = SimpleNamespace(ink_points=[(0., .2, 1., .9)], lifted=False, held=True,
+                                  tip_height=.003, failed="", tick=100, dt=.01)
+        with patch.object(metrics, "ink_mask", return_value=metrics.load_target() < 128):
+            self.assertFalse(metrics.score(fixture)["success"])
+            fixture.lifted = True
+            self.assertTrue(metrics.score(fixture)["success"])
+            fixture.tick = 99
+            self.assertEqual(metrics.score(fixture)["reason"], "unfinished")
+            fixture.tick = 100
+            fixture.held = False
+            self.assertFalse(metrics.score(fixture)["success"])
+            fixture.held = True
+            fixture.tip_height = .001
+            self.assertFalse(metrics.score(fixture)["success"])
+            fixture.failed = "physics"
+            self.assertEqual(metrics.score(fixture)["score"], 0)
+            self.assertFalse(metrics.score(fixture)["success"])
+
+
+class Evaluation(unittest.TestCase):
+    def test_custom_target_delivery(self):
+        custom = np.full((300, 400), 255, dtype=np.uint8)
+        custom[150, 110:290] = 0
+        source = b"""
+def reset(target):
+    assert (target == 0).sum() == 180
+    target[:] = 255
+def act(obs):
+    return None
+"""
+        cells = [("一", 0, 400)]
+        row = run(source, 42, target=custom, cells=cells)
+        self.assertEqual([g["char"] for g in row["glyphs"]], ["一"])
+        self.assertEqual(np.count_nonzero(custom == 0), 180)
+        for bad in (custom[:50], custom.astype(float)):
+            with self.assertRaises(ValueError):
+                run(source, 42, target=bad, cells=cells)
+
+    def test_closed_loop(self):
+        ticks = []
+        row = run(NEUTRAL, 3, record=lambda world: ticks.append(world.tick))
+        self.assertEqual(ticks, [0, 1, 2, 3])
+        self.assertEqual(row["reason"], "no_pickup")
+        self.assertEqual(row["score"], 0)
+        self.assertEqual([g["char"] for g in row["glyphs"]], list("新年好"))
+
+    def test_bad_actions(self):
+        for result in ("[0]*33", "[1.01]*34", "[float('nan')]*34", "['0']*34"):
+            with self.subTest(result=result), self.assertRaises((ValueError, RuntimeError)):
+                run(f"def reset(t): pass\ndef act(o): return {result}".encode(), 0)
+        with self.assertRaises(RuntimeError):
+            run(b"def act(o): return None", 0)
+
+    def test_hung_policy(self):
+        with self.assertRaises(TimeoutError):
+            run(b"def reset(t): pass\ndef act(o):\n while True: pass", 0, timeout=.5)
+
+    def test_independent_batch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            nominal = Path(tmp) / "nominal"
+            nominal.mkdir()
+            (nominal / "policy.py").write_bytes(NEUTRAL)
+            (nominal / "surprise").touch()
+            with self.assertRaises(ValueError):
+                judge._read_submission(nominal)
+            (nominal / "surprise").unlink()
+            with patch.object(judge, "PRIVATE", Path(tmp) / "reports"):
+                report, summary = judge.evaluate(nominal, 2, 2)
+            result = json.loads(report.read_text())
+            self.assertEqual(summary["bytes"], len(NEUTRAL))
+            self.assertEqual(summary["success_rate"], 0)
+            self.assertEqual(summary["invalid"], 0)
+            self.assertEqual(len({r["seed"] for r in result["results"]}), 2)
+            self.assertEqual((report.parent / "policy.py").read_bytes(), NEUTRAL)
+
+
+if __name__ == "__main__":
+    unittest.main()

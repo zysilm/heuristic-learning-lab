@@ -1,0 +1,32 @@
+id = "handwriting"
+name = "灵巧手写「新年好」"
+name_en = "Dexterous Handwriting · 新年好"
+template = "handwriting"
+artifact = "compact"
+language = "zh"
+copyable = true
+visualization = "required"
+playground = "required"
+required_files = [
+    "target.png", "dex_hand/dex_hand_ur5e.xml", "dex_hand/dex_hand_noarm.skn",
+    "dex_hand/ur5e/assets/base_0.obj",
+    "dex_hand/ur5e/assets/base_1.obj",
+    "dex_hand/ur5e/assets/forearm_0.obj",
+    "dex_hand/ur5e/assets/forearm_1.obj",
+    "dex_hand/ur5e/assets/forearm_2.obj",
+    "dex_hand/ur5e/assets/forearm_3.obj",
+    "dex_hand/ur5e/assets/shoulder_0.obj",
+    "dex_hand/ur5e/assets/shoulder_1.obj",
+    "dex_hand/ur5e/assets/shoulder_2.obj",
+    "dex_hand/ur5e/assets/upperarm_0.obj",
+    "dex_hand/ur5e/assets/upperarm_1.obj",
+    "dex_hand/ur5e/assets/upperarm_2.obj",
+    "dex_hand/ur5e/assets/upperarm_3.obj",
+    "dex_hand/ur5e/assets/wrist1_0.obj",
+    "dex_hand/ur5e/assets/wrist1_1.obj",
+    "dex_hand/ur5e/assets/wrist1_2.obj",
+    "dex_hand/ur5e/assets/wrist2_0.obj",
+    "dex_hand/ur5e/assets/wrist2_1.obj",
+    "dex_hand/ur5e/assets/wrist2_2.obj",
+    "dex_hand/ur5e/assets/wrist3.obj",
+]

@@ -17,7 +17,7 @@
   <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
 </p>
 
-灵巧手能接住随机落下的笔，连续转满一分钟吗？汽车能在侧方停车时与前后车保持间距，又尽量少占用旁边的道路吗？HL Lab 让你在本机运行这两个实验。从终端启动网页，之后的研究操作都在浏览器中完成。
+灵巧手能接住随机落下的笔，连续转满一分钟吗？汽车能在侧方停车时与前后车保持间距，又尽量少占用旁边的道路吗？机械手能从桌上捡起笔，写出「新年好」吗？HL Lab 让你在本机运行这些实验。从终端启动网页，之后的研究操作都在浏览器中完成。
 
 - **在交互试验台里试一试**。换个角度落笔，或把车挪得离路缘更远。在同一场景下切换不同轮次的策略，看看它们各自如何应对。
 - **观察实验**。查看 Codex 正在执行的命令，回看仿真过程。
@@ -33,6 +33,7 @@
 | 项目 | 研究目标 | 在交互试验台里试一试 |
 | --- | --- | --- |
 | [Dex5-S 灵巧手转笔](projects/hand/README.md) | 用简短的控制程序接住随机落下的笔，持续完成整圈旋转，保持 60 秒。 | 改变释放姿态和相机噪声，转动三维视角观察笔的两端。 |
+| [灵巧手写「新年好」](projects/handwriting/README.md) | 空手拾起随机摆放的笔，在固定纸上连续完成三个字。 | 拖动和旋转圆珠笔，对照目标图检查实际墨迹。 |
 | [自动侧方泊车](projects/chrono/README.md) | 控制 Chrono 轿车无碰撞入位，尽量停在前后车正中间，减少急转和急刹。 | 拖动车辆、调整朝向，在 3D 回放中观察转向、踏板和挡位变化。 |
 
 交互试验台使用会话环境的独立副本，试跑结果不计入独立评测。
@@ -49,6 +50,7 @@ cd heuristic-learning-lab
 任选一条安装命令。Windows PowerShell 下将 `./hl` 换成 `.\hl.cmd`。
 
 - `./hl setup dex5s` 配置基于 MuJoCo 的 Dex5-S 灵巧手仿真环境
+- `./hl setup handwriting` 准备基于 MuJoCo 的 DexWriting 书写环境
 - `./hl setup chrono` 安装用于车辆动力学和驾驶仿真的 Project Chrono 环境
 - `./hl setup all` 安装全部环境
 

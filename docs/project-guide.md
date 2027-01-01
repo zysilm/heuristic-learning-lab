@@ -6,7 +6,7 @@
 
 ## 可选安装
 
-运行 `./hl setup` 查看环境组。选择 `dex5s` 准备 Dex5-S 灵巧手的 MuJoCo 模型和摩擦数据，`chrono` 安装车辆动力学和驾驶仿真环境，`all` 安装全部已登记的环境。例如 `./hl setup all`。
+运行 `./hl setup` 查看环境组。选择 `dex5s` 准备 Dex5-S 灵巧手的 MuJoCo 模型和摩擦数据，`./hl setup handwriting` 准备 DexWriting 桌面拾笔和书写模型，`chrono` 安装车辆动力学和驾驶仿真环境，`all` 安装全部已登记的环境。例如 `./hl setup all`。
 
 在 `pyproject.toml` 的 `[tool.hl-lab.groups]` 下按环境列出安装脚本所属的项目 ID。共用同一安装脚本的环境只会执行一次该脚本。`all` 自动汇总全部组。
 
@@ -67,6 +67,7 @@ Git 只保存可复用的项目和软件。data/ 下的会话、数据库、录�
 
     .venv/bin/python -B -m unittest discover -s tests
     .venv/bin/python -B -m unittest discover -s projects/hand/tests
+    .venv/bin/python -B -m unittest discover -s projects/handwriting/tests
 
 ## 研究与界面隔离
 

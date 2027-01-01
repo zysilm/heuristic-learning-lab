@@ -17,7 +17,7 @@ Set a research goal. Watch Codex run experiments, learn from the results and ref
   <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
 </p>
 
-Can a robot hand keep a pen spinning for a minute? Can a car parallel park without swinging too far into the road? HL Lab runs both experiments locally with Codex. Start the dashboard from the terminal and do the research in your browser.
+Can a robot hand keep a pen spinning for a minute? Can a car parallel park without swinging too far into the road? Can a hand pick up a pen and write 新年好? HL Lab runs these experiments locally with Codex. Start the dashboard from the terminal and do the research in your browser.
 
 - **Try it in Playground.** Drop the pen at a different angle or move the car farther from the curb. Run the same scenario with policies from different rounds to see what changed.
 - **Watch a run.** Follow Codex's commands and inspect simulation replays as it works.
@@ -33,6 +33,7 @@ Can a robot hand keep a pen spinning for a minute? Can a car parallel park witho
 | Project | Research goal | Try in Playground |
 | --- | --- | --- |
 | [Dex5-S Pen Spinning](projects/hand/README.md) | Catch a randomly dropped pen and sustain full revolutions for 60 seconds with a compact controller. | Change the release pose and camera noise, then orbit the 3D replay to check both ends of the pen. |
+| [Dexterous Handwriting](projects/handwriting/README.md) | Pick up a randomly placed pen and write 新年好 on paper in one continuous trial. | Move and rotate the pen, then compare the ink with the target. |
 | [Autonomous Parallel Parking](projects/chrono/README.md) | Park a Chrono Sedan without contact, leave even gaps and limit sudden acceleration. | Drag the car, change its heading and watch steering, pedals and gear selection in 3D replay. |
 
 Playground runs use a copy of the session environment. They do not count toward independent evaluation.
@@ -49,6 +50,7 @@ cd heuristic-learning-lab
 Choose one setup command. In Windows PowerShell, use `.\hl.cmd` in place of `./hl`.
 
 - `./hl setup dex5s` sets up Dex5-S robotic hand simulation with MuJoCo.
+- `./hl setup handwriting` installs the arm meshes for DexWriting in MuJoCo.
 - `./hl setup chrono` installs Project Chrono for vehicle dynamics and driving simulation.
 - `./hl setup all` installs all simulation environments.
 
