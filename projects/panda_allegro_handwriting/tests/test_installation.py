@@ -68,7 +68,7 @@ def act(obs):
 '''
 result = run(submission, 91)
 assert not result['success'] and result['reason'] == 'no_pickup', result
-assert result['components']['order'] is None
+assert set(result['components']) == {'image', 'grip', 'pressure', 'motion'}
 """],
                 cwd=copy, timeout=30, check=True,
             )

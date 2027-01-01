@@ -180,16 +180,15 @@ class Playground(unittest.TestCase):
             self.assertEqual(trial["metrics"]["reason"], "no_pickup")
             self.assertEqual(trial["metrics"]["score"], 0)
             self.assertEqual(trial["metrics"]["duration_s"], 0.04)
-            self.assertEqual(trial["metrics"]["components"]["order"], 0)
             self.assertIn("error", self.request("/target", []))
             original = self.request("/target", {"text": ""})
             self.assertFalse(original["custom"])
-            self.assertTrue(original["order"])
+            self.assertEqual(set(original), {"image", "text", "custom"})
             self.assertIn("error", self.request("/target", {"text": "好" * 8 + "a"}))
             mixed = "新年 Happy 2027"
             custom = self.request("/target", {"text": mixed})
             self.assertTrue(custom["custom"])
-            self.assertFalse(custom["order"])
+            self.assertEqual(set(custom), set(original))
             self.assertNotEqual(custom["image"], original["image"])
             updated = self.request("/simulate", dict(params, text=mixed))
             self.assertNotEqual(trial["id"], updated["id"])
@@ -197,7 +196,11 @@ class Playground(unittest.TestCase):
                 "".join(g["char"] for g in updated["metrics"]["glyphs"]),
                 mixed.replace(" ", ""),
             )
-            self.assertIsNone(updated["metrics"]["components"]["order"])
+            for result in (trial, updated):
+                self.assertEqual(
+                    set(result["metrics"]["components"]), {"image", "grip", "pressure", "motion"}
+                )
+                self.assertEqual(result["metrics"]["strokes"], 0)
             self.assertIn("error", self.request("/video", {"id": trial["id"], "view": "top"}))
             self.assertIn("error", self.request("/video", {"id": updated["id"], "view": "bad"}))
             if shutil.which("ffmpeg"):

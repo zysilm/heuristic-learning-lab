@@ -1,4 +1,4 @@
-"""Private reference checks use synthetic ink, never a robot solution."""
+"""Physical checks use synthetic contact samples, never a robot solution."""
 
 from pathlib import Path
 import sys
@@ -11,47 +11,7 @@ import numpy as np
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 sys.path.insert(0, str(PROJECT / "workspace"))
-import metrics
 from quality import Quality, grip_score
-from evaluation import strokes
-
-
-def samples(lines):
-    return [((x - 200) / 1000, (350 - y) / 1000, 2., i * .1 + j * .002)
-            for i, line in enumerate(lines) for j, (x, y) in enumerate(line)]
-
-
-class Sequence(unittest.TestCase):
-    def setUp(self):
-        self.target = metrics.load_target()
-        self.reference = list(strokes._expected(self.target, metrics.GLYPHS))
-
-    def test_reference(self):
-        self.assertEqual(len(self.reference), 25)
-        self.assertTrue(strokes.supports(None))
-        self.assertTrue(strokes.supports([("中", 0, 400)]))
-        self.assertIsNone(strokes.stroke_score([], self.target, [("A", 0, 400)]))
-        self.assertFalse(any((PROJECT / "workspace").rglob("*median*")))
-        self.assertEqual(strokes.stroke_score([], self.target, None), 0.)
-
-    def test_order_and_direction(self):
-        def score(lines):
-            return strokes.stroke_score(samples(lines), self.target, None)
-        lines = self.reference
-        self.assertEqual(score(lines), 100.)
-        self.assertEqual(score([s + [1., 0] for s in lines]), 100.)
-        self.assertLess(score(lines[::-1]), 20.)
-        self.assertLess(score([s[::-1] for s in lines]), 20.)
-        self.assertLess(score(lines[13:] + lines[:13]), 70.)
-        self.assertLess(score(lines + lines), 70.)
-        self.assertEqual(score(lines * 5), 0.)
-        image = metrics.ink_mask(samples(lines[::-1]))
-        self.assertTrue(all(c["success"] for c in metrics.compare(self.target, image)))
-
-    def test_taps(self):
-        taps = [s[:1] for s in self.reference]
-        self.assertEqual(strokes.stroke_score(samples(taps), self.target, None), 0.)
-
 
 
 class Contacts(unittest.TestCase):

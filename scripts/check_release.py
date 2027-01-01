@@ -85,8 +85,8 @@ def check(directory, wheel):
         "from arena import World; w=World(seed=7); w.step([0.0]*23); w.finish()",
         cwd=writing / "workspace",
     )
-    assert (writing / "evaluation/hanzi_medians.json").is_file()
-    assert not (writing / "workspace/hanzi_medians.json").exists()
+    assert (writing / "evaluation/judge.py").is_file()
+    assert not (writing / "workspace/judge.py").exists()
     # Add the parking fixture for browser checks without downloading PyChrono.
     run(python, "-c", "from hl_lab.prepare import install_projects; install_projects('chrono_parallel_parking')")
     assert (chrono / "visualization/film.html").is_file()
@@ -197,7 +197,9 @@ if __name__ == "__main__":
         assert writing + "workspace/target.png" in files
         assert not any(f.startswith(writing) and f.endswith(".ttf") for f in files)
         assert writing + "workspace/robot/panda_allegro_pbds.xml" in files
-        assert writing + "evaluation/hanzi_medians.json" in files
+        assert writing + "evaluation/judge.py" in files
+        assert writing + "evaluation/hanzi_medians.json" not in files
+        assert writing + "evaluation/strokes.py" not in files
         assert writing + "workspace/quality.py" in files
         assert not any(f.startswith(writing + "workspace/robot/assets/") for f in files)
         assert all(

@@ -34,21 +34,21 @@ function pose() {
   return fields.map((id) => +$(id).value);
 }
 let text = "",
-  custom = false,
-  hasOrder = true;
+  custom = false;
 function breakdown(parts) {
-  for (const id of ["image", "grip", "order", "pressure", "motion"]) {
-    const value = parts?.[id];
-    $(id).textContent =
-      id === "order" && !hasOrder
-        ? "N/A"
-        : value == null
-          ? "—"
-          : value.toFixed(1);
+  const fields = ["image", "grip", "pressure", "motion"];
+  for (const id of fields) {
+    $(id).textContent = parts ? parts[id].toFixed(1) : "—";
   }
-  $("weights").textContent = hasOrder
-    ? "Scores out of 100 · Shape 40%, grip 20%, stroke order 15%, pressure 15%, motion 10%."
-    : "No stroke order reference for this target. The remaining 85 points are scaled to 100.";
+  if (!parts) {
+    $("weights").textContent = "";
+    return;
+  }
+  // Old sessions run their original workspace and can return extra components.
+  $("weights").textContent =
+    Object.keys(parts).length === fields.length
+      ? "Scores out of 100 · Shape 50%, grip 20%, pressure 15%, motion 15%."
+      : "This session uses an earlier scoring system. Start a new session to use the current weights.";
 }
 function glyphs(
   rows = Array.from($("titleText").textContent.replaceAll(" ", ""), (char) => ({
@@ -107,7 +107,6 @@ $("apply").onclick = async () => {
     const data = await request("target", { text: input });
     text = input;
     custom = data.custom;
-    hasOrder = data.order;
     breakdown();
     $("text").value = text;
     $("titleText").textContent = data.text;
@@ -165,7 +164,6 @@ function display(metrics) {
   $("lift").textContent = metrics.lifted ? "Yes" : "No";
   $("score").textContent = metrics.score.toFixed(1);
   glyphs(metrics.glyphs);
-  hasOrder = metrics.components.order != null;
   breakdown(metrics.components);
   const reason =
     {

@@ -96,20 +96,18 @@ def compare(target, ink, cells=None):
     return glyphs
 
 
-WEIGHTS = dict(image=40, grip=20, order=15, pressure=15, motion=10)
+WEIGHTS = dict(image=50, grip=20, pressure=15, motion=15)
 
 
-def score(world, target=None, cells=None, *, order=None):
-    """The trusted judge can supply an optional stroke comparison callback."""
+def score(world, target=None, cells=None):
+    """Use the same four components for all targets."""
     if target is None:
         target = load_target()
     ink = ink_mask(world.ink_points)
     glyphs = compare(target, ink, cells)
     components = world.quality.components(world.ink_points, int(ink.sum()))
     components["image"] = 100 * sum(g["f1"] for g in glyphs) / len(glyphs)
-    components["order"] = order(world.ink_points, target, cells) if order else None
-    active = {k: w for k, w in WEIGHTS.items() if components[k] is not None}
-    total = sum(components[k] * w for k, w in active.items()) / sum(active.values())
+    total = sum(components[k] * w for k, w in WEIGHTS.items()) / 100
     duration = world.tick * world.dt
     pen_up = bool(
         world.ink_points

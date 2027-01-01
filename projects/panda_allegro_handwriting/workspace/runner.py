@@ -76,7 +76,7 @@ def _action(proc, obs):
     raise ValueError("act(obs) must return 23 finite numbers in [-1, 1] or None")
 
 
-def run(source, seed, pose=None, *, record=None, timeout=90, target=None, cells=None, order=None):
+def run(source, seed, pose=None, *, record=None, timeout=90, target=None, cells=None):
     """Advance a trusted World using policy.py bytes. record(world) is read-only."""
     from arena import MAX_TICKS, World
 
@@ -125,4 +125,4 @@ def run(source, seed, pose=None, *, record=None, timeout=90, target=None, cells=
             if expired.is_set():
                 raise TimeoutError("policy trial exceeded wall-clock limit")
     world.finish()
-    return score(world, target, cells, order=order)
+    return score(world, target, cells)

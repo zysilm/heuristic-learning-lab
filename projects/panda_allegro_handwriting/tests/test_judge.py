@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import string
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -47,6 +48,9 @@ class StubQuality:
 
 
 class Matching(unittest.TestCase):
+    def test_weights(self):
+        self.assertEqual(metrics.WEIGHTS, dict(image=50, grip=20, pressure=15, motion=15))
+
     def test_custom_layout(self):
         target = np.full((300, 400), 255, dtype=np.uint8)
         target[150, 25:160] = 0
@@ -59,7 +63,7 @@ class Matching(unittest.TestCase):
             self.assertEqual(metrics.score(fixture, target, cells)["score"], 100)
             ink[:, 180:] = False
             row = metrics.score(fixture, target, cells)
-            self.assertAlmostEqual(row["score"], 100 * 65 / 85)
+            self.assertAlmostEqual(row["score"], 75.)
             self.assertFalse(row["success"])
         for invalid in ([], [("一", 0, 180)], [("一", 0, 180), ("一", 179, 400)],
                         [("一", 0, 20), ("一", 20, 400)], [("", 0, 400)]):
@@ -94,10 +98,10 @@ class Matching(unittest.TestCase):
         with patch.object(metrics, "ink_mask", return_value=metrics.load_target() < 128):
             self.assertFalse(metrics.score(fixture)["success"])
             fixture.lifted = True
-            self.assertTrue(metrics.score(fixture)["success"])
-            row = metrics.score(fixture, order=lambda *args: 0.)
+            row = metrics.score(fixture)
             self.assertTrue(row["success"])
-            self.assertEqual(row["score"], 85.)
+            self.assertEqual(row["score"], 100.)
+            self.assertEqual(row["strokes"], 1)
             fixture.tick = 99
             self.assertEqual(metrics.score(fixture)["reason"], "unfinished")
             fixture.tick = 100
@@ -149,6 +153,30 @@ def act(obs):
         with self.assertRaises(TimeoutError):
             run(b"def reset(t): pass\ndef act(o):\n while True: pass", 0, timeout=.5)
 
+    def test_generalization_pool(self):
+        from playground.server import sheet
+        self.assertEqual(len(set(judge.HAN)), 237)
+        self.assertFalse(set(judge.HAN) & set("新年好"))
+        for alphabet in (judge.HAN, string.ascii_letters):
+            for i in range(0, len(alphabet), 3):
+                text = alphabet[i:i + 3]
+                target, cells = sheet(text)
+                metrics.validate_target(target, cells)
+                self.assertEqual("".join(c for c, _, _ in cells), text)
+
+    def test_translated_sheet(self):
+        from playground.server import sheet
+        for text in ("山水林", "Wig"):
+            target, cells = sheet(text)
+            for dx, dy in ((15, -15), (-15, 15)):
+                image, shifted = judge._translated_sheet(text, dx, dy)
+                metrics.validate_target(image, shifted)
+                np.testing.assert_array_equal(np.roll(target, (dy, dx), axis=(0, 1)), image)
+                self.assertEqual([b for _, _, b in shifted[:-1]],
+                                 [b + dx for _, _, b in cells[:-1]])
+            with self.assertRaises(ValueError):
+                judge._translated_sheet(text, 400, 0)
+
     def test_independent_batch(self):
         with tempfile.TemporaryDirectory() as tmp:
             nominal = Path(tmp) / "nominal"
@@ -166,14 +194,21 @@ def act(obs):
             self.assertEqual(summary["invalid"], 0)
             self.assertEqual(len({r["seed"] for r in result["results"]}), 2)
             self.assertEqual((report.parent / "policy.py").read_bytes(), NEUTRAL)
-            self.assertTrue(all(r["components"]["order"] == 0 for r in result["results"]))
+            for row in result["results"]:
+                self.assertEqual(set(row["components"]), set(metrics.WEIGHTS))
+                self.assertEqual(row["target"], "新年好")
+                self.assertEqual(row["offset_px"], [0, 0])
             with patch.object(judge, "PRIVATE", Path(tmp) / "reports"):
                 report, summary = judge.evaluate(nominal, 2, 1, generalization=True)
             result = json.loads(report.read_text())
+            inputs = json.loads((report.parent / "inputs.json").read_text())
+            self.assertEqual(inputs["offsets_px"], [r["offset_px"] for r in result["results"]])
             self.assertEqual(set(summary["groups"]), {"han", "latin"})
             self.assertEqual(summary["invalid"], 0)
-            self.assertEqual([r["components"]["order"] for r in result["results"]], [0, None])
+            for group in summary["groups"].values():
+                self.assertEqual(group, dict(trials=1, success_rate=0., mean_score=0.))
             for row in result["results"]:
+                self.assertEqual(set(row["components"]), set(metrics.WEIGHTS))
                 self.assertFalse(set(row["target"]) & set("新年好"))
 
 

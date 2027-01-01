@@ -75,15 +75,12 @@ def sheet(text):
 
 
 def target_preview(params):
-    sys.path[:0] = [str(HERE.parent), str(WORK)]
-    from evaluation.strokes import supports
-
     text = params.get("text", "")
     target, cells = sheet(text)
     stream = io.BytesIO()
     Image.fromarray(target).save(stream, "PNG")
     return dict(image=base64.b64encode(stream.getvalue()).decode("ascii"),
-                text=text.strip(" ") or "新年好", custom=cells is not None, order=supports(cells))
+                text=text.strip(" ") or "新年好", custom=cells is not None)
 
 
 def source():
@@ -113,15 +110,14 @@ def simulate(params):
     code = source()
     if digest(code) != params["sha"]:
         raise ValueError("The submission changed. Reopen this playground.")
-    sys.path[:0] = [str(HERE.parent), str(WORK)]
-    from evaluation.strokes import stroke_score
+    sys.path.insert(0, str(WORK))
     from preview import Trace
     from runner import run
 
     target, cells = sheet(params.get("text", ""))
     trace = Trace()
     metrics = run(code, seed, pose=pose, record=trace.record, timeout=45,
-                  target=target, cells=cells, order=stroke_score)
+                  target=target, cells=cells)
     raw = target.tobytes() + trace.encode()
     with tempfile.TemporaryDirectory(dir=".") as tmp:
         result = Path(tmp) / "trial.bin"

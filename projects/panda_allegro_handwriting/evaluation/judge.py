@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import random
 import secrets
 import string
 import sys
@@ -26,8 +27,16 @@ PRIVATE = PROJECT.parents[1] / "data" / PROJECT.name / "private"
 OFFICIAL = 32
 sys.path.insert(0, str(PROJECT))
 sys.path.insert(0, str(WORKSPACE))
-from evaluation.strokes import _load, stroke_score
 from runner import run
+
+HAN = (
+    "一七万三上下东中丽乐九书事二云五人休位低体作兄光入八六关写冬出刀刃分切前力勾北十"
+    "千南卧去友发口右后向听哀哭喜嘴四国土坐城墨声夏外多大天头女妹姐子字学孩家小少屋山"
+    "工左市师床开弓引弟心忆怒思息情想慧戏房手指捺提撇方日旧早时明星春晚智月木村来林树"
+    "校桌桥棋棒森椅横歌母毛气水汗江池河泪海湖火灯灰点爱父牙牛玉王球琴生田电画白百皮目"
+    "看眼知短石秋空窗立竖竹笑笔米粉紫红纸绿置羊美耳肉肚背胸能脚腹腿舌舞色花茶草菜蓝虫"
+    "血行西记识说读走足跑路身车酒里金镇长门问间雨雪面音风飞食饭马骨高鱼鸟黄黑鼻"
+)
 
 
 def _digest(data):
@@ -57,23 +66,42 @@ def _read_submission(folder):
 def _targets(count):
     """Choose fresh strings after submission, with no characters from the fixed sheet."""
     rng = secrets.SystemRandom()
-    han = sorted(set(_load()) - set("新年好"))
-    return ["".join(rng.sample(han if i % 2 == 0 else string.ascii_letters, 3))
+    return ["".join(rng.sample(HAN if i % 2 == 0 else string.ascii_letters, 3))
             for i in range(count)]
+
+
+def _offset(seed):
+    rng = random.Random(f"layout:{seed}")
+    return rng.randint(-15, 15), rng.randint(-15, 15)
+
+
+def _translated_sheet(text, dx, dy):
+    from playground.server import sheet
+    target, cells = sheet(text)
+    height, width = target.shape
+    y, x = np.where(target < 255)
+    if not (0 <= x.min() + dx <= x.max() + dx < width
+            and 0 <= y.min() + dy <= y.max() + dy < height):
+        raise ValueError("Layout would clip the target")
+    shifted = np.full_like(target, 255)
+    shifted[y + dy, x + dx] = target[y, x]
+    cells = [(char, left + dx if left else 0, right + dx if right < width else width)
+             for char, left, right in cells]
+    return shifted, cells
 
 
 def trial(args):
     source, seed, text = args
     target = cells = None
+    offset = _offset(seed) if text else (0, 0)
     if text:
-        from playground.server import sheet
-        target, cells = sheet(text)
+        target, cells = _translated_sheet(text, *offset)
     try:
-        result = run(source, seed, target=target, cells=cells, order=stroke_score)
+        result = run(source, seed, target=target, cells=cells)
     except (RuntimeError, ValueError, TimeoutError) as exc:
         # Keep malformed or slow submissions in the denominator.
         result = dict(success=False, score=0., reason="invalid", error=str(exc))
-    return dict(seed=seed, target=text or "新年好", **result)
+    return dict(seed=seed, target=text or "新年好", offset_px=offset, **result)
 
 
 def evaluate(folder, trials=OFFICIAL, workers=1, *, generalization=False):
@@ -90,14 +118,16 @@ def evaluate(folder, trials=OFFICIAL, workers=1, *, generalization=False):
         for p in (WORKSPACE.rglob("*"))
         if p.is_file() and "__pycache__" not in p.parts
     }
-    assets = ["evaluation/judge.py", "evaluation/strokes.py", "evaluation/hanzi_medians.json"]
+    assets = ["evaluation/judge.py"]
     if generalization:
         assets.extend(["playground/server.py", "playground/LXGWWenKaiLite-Regular.ttf"])
     for asset in assets:
         manifest[asset] = _digest((PROJECT / asset).read_bytes())
     texts = _targets(trials) if generalization else [None] * trials
     seeds = secrets.SystemRandom().sample(range(2**32), trials)
-    _write(run_dir / "inputs.json", dict(files=manifest, seeds=seeds, targets=texts))
+    offsets = [_offset(s) if generalization else (0, 0) for s in seeds]
+    _write(run_dir / "inputs.json", dict(files=manifest, seeds=seeds, targets=texts,
+                                         offsets_px=offsets))
     print(run_dir, file=sys.stderr, flush=True)
     with ProcessPoolExecutor(max_workers=min(trials, workers)) as pool:
         rows = []
@@ -117,7 +147,7 @@ def evaluate(folder, trials=OFFICIAL, workers=1, *, generalization=False):
         invalid=sum(r["reason"] == "invalid" for r in rows),
     )
     if generalization:
-        # Keep the 85- and 100-point rubrics separate.
+        # Report each language independently.
         del summary["mean_score"]
         summary["groups"] = {}
         for label in ("latin", "han"):
