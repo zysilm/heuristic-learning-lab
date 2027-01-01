@@ -39,20 +39,22 @@ Try all three included experiments in your browser. You can run the controllers,
 
 ### Install from PyPI
 
-Install [uv](https://docs.astral.sh/uv/), curl and [FFmpeg](https://ffmpeg.org/) with libx264. The package includes the dashboard and all three saved experiments.
+Install [uv](https://docs.astral.sh/uv/), curl and [FFmpeg](https://ffmpeg.org/) with libx264.
 
 ```bash
 uv tool install --python 3.12 hl-lab
 ```
 
-Choose one environment. Setup downloads its simulator assets and restores any included sessions to `~/.hl-lab/data/sessions/`. Running setup again preserves local progress.
+Choose a simulation environment to install.
 
 | Command | What it installs |
 | --- | --- |
-| `hl setup dex5s_pen_spinning` | Dex5-S pen spinning with MuJoCo and 3 saved controllers |
-| `hl setup chrono_parallel_parking` | Chrono parallel parking with the 3D viewer and 2 saved controllers |
-| `hl setup panda_allegro_handwriting` | [Panda + Allegro handwriting](projects/panda_allegro_handwriting/) with 1 saved controller |
+| `hl setup dex5s_pen_spinning` | MuJoCo simulation of the Dex5-S hand catching and spinning a pen |
+| `hl setup chrono_parallel_parking` | Project Chrono vehicle simulation for parallel parking, including a 3D viewer |
+| `hl setup panda_allegro_handwriting` | MuJoCo simulation of a [Panda arm and Allegro hand picking up a pen and writing](projects/panda_allegro_handwriting/) |
 | `hl setup all` | All three environments |
+
+If the project includes sessions tested by the developers, setup restores them to `~/.hl-lab/data/sessions/` so you can run the saved results right away in Playground. Running setup again preserves local progress.
 
 [Chrono](projects/chrono_parallel_parking/README.md#setup) needs several GB of disk space. On platforms other than Apple Silicon Macs, install micromamba first.
 

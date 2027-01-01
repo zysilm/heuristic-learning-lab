@@ -39,20 +39,22 @@ HL Lab 是一个在本机运行的实验平台。你给出目标，AI 在独立�
 
 ### 从 PyPI 安装
 
-先安装 [uv](https://docs.astral.sh/uv/)、curl 和支持 libx264 的 [FFmpeg](https://ffmpeg.org/)。安装包包含网页和三组实验会话。
+先安装 [uv](https://docs.astral.sh/uv/)、curl 和支持 libx264 的 [FFmpeg](https://ffmpeg.org/)。
 
 ```bash
 uv tool install --python 3.12 hl-lab
 ```
 
-任选一行安装实验环境。首次安装会下载模拟器资源，将对应的内置会话恢复到 `~/.hl-lab/data/sessions/`。重复安装会保留本地进度。
+选择要安装的仿真环境。
 
 | 命令 | 安装内容 |
 | --- | --- |
-| `hl setup dex5s_pen_spinning` | 灵巧手转笔 · MuJoCo、Dex5-S 模型和 3 个策略版本 |
-| `hl setup chrono_parallel_parking` | 自动侧方停车 · Chrono 车辆仿真、3D 查看器和 2 个策略版本 |
-| `hl setup panda_allegro_handwriting` | [Panda + Allegro 桌面拾笔与书写](projects/panda_allegro_handwriting/) · 1 版策略 |
+| `hl setup dex5s_pen_spinning` | MuJoCo 仿真环境，模拟 Dex5-S 灵巧手接笔和转笔 |
+| `hl setup chrono_parallel_parking` | Project Chrono 自动侧方停车仿真环境，含 3D 查看器 |
+| `hl setup panda_allegro_handwriting` | MuJoCo 仿真环境，模拟 [Panda 机械臂与 Allegro 灵巧手拾笔和书写](projects/panda_allegro_handwriting/) |
 | `hl setup all` | 安装以上全部环境 |
+
+如果项目附带开发者测试过的实验会话，安装时会自动将其恢复到 `~/.hl-lab/data/sessions/`，你可以直接在交互试验台运行实验成果。重复安装会保留本地进度。
 
 [Chrono](projects/chrono_parallel_parking/README.md#setup) 需要几 GB 磁盘空间。除 Apple 芯片的 Mac 外，其他平台需先安装 micromamba。
 
