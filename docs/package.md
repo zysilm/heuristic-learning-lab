@@ -4,9 +4,9 @@ Run experiments with Codex in a local browser dashboard. Follow runs, watch simu
 
 Install the Codex CLI, sign in and put FFmpeg and curl on your PATH. Choose one setup command.
 
-- `hl setup dex5s` for Dex5-S pen spinning
-- `hl setup chrono` for autonomous parallel parking
-- `hl setup all` for both simulators
+- `hl setup dex5s` for Dex5-S robotic hand simulation with MuJoCo
+- `hl setup chrono` for vehicle dynamics and driving simulation with Project Chrono
+- `hl setup all` for all simulation environments
 
 Run `hl` to open the dashboard at http://127.0.0.1:8765.
 

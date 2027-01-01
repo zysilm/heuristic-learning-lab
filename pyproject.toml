@@ -15,6 +15,10 @@ dependencies = [
 dex5s = ["hand"]
 chrono = ["chrono"]
 
+[tool.hl-lab.group_descriptions]
+dex5s = "Dex5-S robotic hand simulation with MuJoCo"
+chrono = "Vehicle dynamics and driving simulation with Project Chrono"
+
 [build-system]
 requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"

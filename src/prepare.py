@@ -28,30 +28,24 @@ def install_projects(project):
         print(f"Installed {source.name} at {dest}", flush=True)
 
 
-def setup_groups():
+def setup_settings():
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    return config["tool"]["hl-lab"]["groups"]
+    return config["tool"]["hl-lab"]
 
 
 def setup_arguments(parser):
-    groups = setup_groups()
-
-    def label(project):
-        meta = ROOT / "projects" / project / "project.toml"
-        if not meta.is_file():
-            return project
-        return tomllib.loads(meta.read_text(encoding="utf-8")).get("name", project)
-
+    settings = setup_settings()
+    descriptions = settings.get("group_descriptions", {})
     parser.formatter_class = argparse.RawDescriptionHelpFormatter
     parser.description = "Environment groups\n" + "\n".join(
-        f"  {name:12} {', '.join(map(label, members) if name != "all" else members)}"
-        for name, members in {**groups, "all": list(groups)}.items()
-    )
+        f"  {name:12} {descriptions.get(name, name)}"
+        for name in settings["groups"]
+    ) + "\n  all          All simulation environments"
     parser.add_argument("group", nargs="?", help="Choose a group to install, or omit to list groups")
 
 
 def resolve_group(name):
-    groups = setup_groups()
+    groups = setup_settings()["groups"]
     if name == "all":
         return list(dict.fromkeys(p for members in groups.values() for p in members))
     if name in groups:

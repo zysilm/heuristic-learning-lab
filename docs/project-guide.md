@@ -6,7 +6,7 @@
 
 ## 可选安装
 
-运行 `./hl setup` 查看环境组。选择 `dex5s` 安装灵巧手，`chrono` 安装自动泊车，`all` 安装全部已登记的环境。例如 `./hl setup all`。
+运行 `./hl setup` 查看环境组。选择 `dex5s` 准备 Dex5-S 灵巧手的 MuJoCo 模型和摩擦数据，`chrono` 安装车辆动力学和驾驶仿真环境，`all` 安装全部已登记的环境。例如 `./hl setup all`。
 
 在 `pyproject.toml` 的 `[tool.hl-lab.groups]` 下按环境列出安装脚本所属的项目 ID。共用同一安装脚本的环境只会执行一次该脚本。`all` 自动汇总全部组。
 

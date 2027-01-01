@@ -48,9 +48,9 @@ cd heuristic-learning-lab
 
 Choose one setup command. In Windows PowerShell, use `.\hl.cmd` in place of `./hl`.
 
-- `./hl setup dex5s` installs the Dex5-S pen spinning simulator.
-- `./hl setup chrono` installs the parallel parking simulator.
-- `./hl setup all` installs both simulators.
+- `./hl setup dex5s` sets up Dex5-S robotic hand simulation with MuJoCo.
+- `./hl setup chrono` installs Project Chrono for vehicle dynamics and driving simulation.
+- `./hl setup all` installs all simulation environments.
 
 Run `./hl` to open the dashboard.
 

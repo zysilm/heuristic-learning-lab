@@ -48,8 +48,8 @@ cd heuristic-learning-lab
 
 任选一条安装命令。Windows PowerShell 下将 `./hl` 换成 `.\hl.cmd`。
 
-- `./hl setup dex5s` 安装 Dex5-S 灵巧手转笔环境
-- `./hl setup chrono` 安装自动泊车环境
+- `./hl setup dex5s` 配置基于 MuJoCo 的 Dex5-S 灵巧手仿真环境
+- `./hl setup chrono` 安装用于车辆动力学和驾驶仿真的 Project Chrono 环境
 - `./hl setup all` 安装全部环境
 
 运行 `./hl` 启动网页。
