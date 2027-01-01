@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -27,7 +27,7 @@ class GalleryTests(unittest.TestCase):
         self.work = self.d / "work"
         self.live = self.work / ".hl-preview"
         self.live.mkdir(parents=True)
-        self.turn = {"started": datetime.fromtimestamp(10000).isoformat()}
+        self.turn = {"started": datetime.fromtimestamp(10000, UTC).isoformat()}
 
     def test_numeric_only(self):
         for q in (np.zeros((10, 20)), np.array([None] * 9), np.zeros((12002, 29))):
