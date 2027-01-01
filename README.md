@@ -26,7 +26,7 @@ Try both included experiments in your browser. You can run the controllers, watc
 
 <p align="center"><img src=".github/readme/pen-spinning.webp" width="920" alt="A Playground user clicks Randomize and Run drop, then watches the hand catch and spin the pen from a fixed angle"></p>
 
-**Chrono Parallel Parking** — Watch the same controller park from one random start, then from two angles outside the standard test range. At −68° the nose points toward the car ahead. At +62° the tail points toward the car behind.
+**Chrono Parallel Parking** — One controller, three starts, one 6.64 m space. After a randomized start, we drag the car and set two headings outside the standard test range. At −68° the nose points toward the car ahead. At +62° the tail points toward the car behind.
 
 <p align="center"><img src=".github/readme/parallel-parking.webp" width="920" alt="Three parking trials in Playground showing how to randomize the start, drag the blue car and change its heading, with live steering, throttle and brake indicators"></p>
 
