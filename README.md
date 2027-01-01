@@ -22,7 +22,7 @@ Can a robot hand keep a pen spinning for a minute? Can a car parallel park witho
 - **Watch a run.** Follow Codex's commands and inspect simulation replays as it works.
 - **Change the goal.** Pause a session, add a constraint and resume with the same files and conversation.
 - **Compare rounds.** Inspect the code, download saved submissions and try them on the same scenario in Playground.
-- **Run in parallel.** Give each session its own workspace while sharing your Mac's resources and Codex allowance.
+- **Run in parallel.** Give each session its own workspace while sharing your computer's resources and Codex allowance.
 
 <p align="center"><img src=".github/readme/dashboard-en.png" width="920" alt="HL Lab session overview with a pen-spinning replay, research goal and recent activity"></p>
 
@@ -33,42 +33,58 @@ Can a robot hand keep a pen spinning for a minute? Can a car parallel park witho
 | Project | Research goal | Try in Playground |
 | --- | --- | --- |
 | [Dex5-S Pen Spinning](projects/hand/README.md) | Catch a randomly dropped pen and sustain full revolutions for 60 seconds with a compact controller. | Change the release pose and camera noise, then orbit the 3D replay to check both ends of the pen. |
-| [Autonomous Parallel Parking](projects/chrono/README.md) | Park a Chrono Sedan without touching nearby cars, mirrors or the curb. Run `hl setup chrono` first (from source, `./hl setup chrono`). | Change the starting pose and inspect the trajectory and clearance. |
+| [Autonomous Parallel Parking](projects/chrono/README.md) | Park a Chrono Sedan without contact, leave even gaps and limit sudden acceleration. | Drag the car, change its heading and watch steering, pedals and gear selection in 3D replay. |
 
-Playground trials use a separate copy of the session environment. They do not count toward independent evaluation.
+Playground runs use a copy of the session environment. They do not count toward independent evaluation.
 
 ## Quick start
 
-Install [uv](https://docs.astral.sh/uv/), curl and [FFmpeg](https://ffmpeg.org/). Sign in to the [Codex CLI](https://developers.openai.com/codex/cli/) for research. The dashboard and simulators run locally. Policies run with your local permissions. Only run code you trust. Linux and Windows support is experimental.
-
-### From a wheel
-
-If you have the built wheel, run these commands from its directory. The dashboard is bundled, so users do not need Node.js. The package has not been published to PyPI.
-
-```sh
-uv tool install --python 3.12 ./hl_lab-0.1.0-py3-none-any.whl
-hl setup
-hl
-```
-
-The first setup installs both projects under `~/.hl-lab/projects/` and downloads the hand model. Prepare the parking simulator separately with `hl setup chrono` (several GB). Apple Silicon is tested. Other platforms require micromamba and a compatible PyChrono package. Repeating setup preserves existing project files and reuses the cached download. Sessions stay in `~/.hl-lab/data/` across tool upgrades.
-
-### From source
-
-Install [Node.js with npm](https://nodejs.org/) to build the dashboard. On macOS or Linux run the following in a terminal.
+Run HL Lab from a source checkout. Install Git, [uv](https://docs.astral.sh/uv/), [Node.js with npm](https://nodejs.org/), curl and [FFmpeg](https://ffmpeg.org/) with libx264. Sign in to the [Codex CLI](https://developers.openai.com/codex/cli/) before starting research. Only run trusted code. Policies run with your local permissions.
 
 ```bash
 git clone https://github.com/zysilm/heuristic-learning-lab.git
 cd heuristic-learning-lab
-./hl setup
+```
+
+### macOS and Linux
+
+Choose a setup command from the repository root. The default prepares the hand. **Parking requires an explicit Chrono setup.**
+
+| First run | Setup command |
+| --- | --- |
+| Pen spinning (default) | `./hl setup` |
+| Parallel parking | `./hl setup chrono` |
+| Both experiments | `./hl setup && ./hl setup chrono` |
+| Dashboard only | `./hl setup --minimal` |
+
+After setup, start the dashboard with the same command each time.
+
+```bash
 ./hl
 ```
 
-For Windows, run `npm ci`, `npm run build` and `uv build` from the checkout, then follow the wheel instructions in `dist/`. The source launcher keeps projects and data in the checkout. Use `./hl setup --minimal` to skip model downloads.
+### Windows PowerShell
+
+```powershell
+uv sync --locked --no-install-project --python 3.12
+npm ci
+npm run build
+.\.venv\Scripts\python.exe -B -m src.prepare hand
+.\.venv\Scripts\python.exe -B -m src
+```
+
+For parking, replace `hand` with `chrono` in the preparation command. Run it once for each project you want. To open just the dashboard, skip the preparation command.
+
+### What gets installed?
+
+- **Dashboard and hand.** The default macOS/Linux setup creates a Python 3.12 environment, builds the dashboard and downloads the Dex5-S model. On Windows the commands above perform these steps separately.
+- **Parking.** Chrono needs several GB for a separate PyChrono environment, vehicle assets and a browser for rendering replays. Setup reuses Chrome when available. The 3D viewer requires WebGL 2. Chrono setup has been tested on Apple Silicon Macs. Other platforms need `micromamba` on PATH and a compatible PyChrono 10.0.0 build. Linux and Windows support is experimental.
 
 ### Run an experiment
 
-The browser opens [HL Lab](http://127.0.0.1:8765) automatically. Next time just run `hl` or `./hl` from source. Use `--no-browser` to print the URL only or `--port 8767` to change the port.
+The dashboard opens at [HL Lab](http://127.0.0.1:8765). Next time, run `./hl` from the repository root, or `.\.venv\Scripts\python.exe -B -m src` on Windows. Add `--no-browser` to print the URL only or `--port 8767` to change the port.
+
+Projects live in `projects/`. Back up `data/sessions/` to keep session files, submitted policies and replays. The SQLite index alone cannot restore a session.
 
 1. Choose a project and click **New session**. Enter a name, select a model and reasoning effort, then click **Start Goal**.
 2. Watch **Overview** for replays or **Activity** for commands. Use **Pause** and **Resume** to steer the next round.
@@ -85,4 +101,6 @@ For a more involved experiment, start with the [project skill](.agents/skills/cr
 
 > $create-project Design a warehouse robot experiment. Let's discuss the simulator and how to measure success before writing files.
 
-Review generated code before running it. For projects with an installer, review the script and run `hl setup <project-id>` (from source, `./hl setup <project-id>`). See the [developer guide](docs/project-guide.md) for workspace boundaries, evaluation and replay interfaces.
+Review generated code before running it. For projects with a `prepare.py` installer, review the script and run `./hl setup <project-id>` (on Windows, use the preparation command above with the project ID). See the [developer guide](docs/project-guide.md) for workspace boundaries, evaluation and replay interfaces.
+
+Each project can manage its own dependencies. Before including a project in HL Lab, maintainers review its installer and check whether it can reuse an existing simulator environment.

@@ -33,42 +33,58 @@
 | 项目 | 研究目标 | 在交互试验台里试一试 |
 | --- | --- | --- |
 | [Dex5-S 灵巧手转笔](projects/hand/README.md) | 用简短的控制程序接住随机落下的笔，持续完成整圈旋转，保持 60 秒。 | 改变释放姿态和相机噪声，转动三维视角观察笔的两端。 |
-| [Autonomous Parallel Parking](projects/chrono/README.md) | 使用 Chrono 轿车模型侧方入位，避免车身和后视镜擦碰。先运行 `hl setup chrono`（源码版用 `./hl setup chrono`）。 | 调整初始姿态，查看泊车轨迹和最小车距。 |
+| [自动侧方泊车](projects/chrono/README.md) | 控制 Chrono 轿车无碰撞入位，尽量停在前后车正中间，减少急转和急刹。 | 拖动车辆、调整朝向，在 3D 回放中观察转向、踏板和挡位变化。 |
 
-试跑使用会话环境的独立副本，结果不计入独立评测。
+交互试验台使用会话环境的独立副本，试跑结果不计入独立评测。
 
 ## 快速开始
 
-安装 [uv](https://docs.astral.sh/uv/)、curl 和 [FFmpeg](https://ffmpeg.org/)。开始研究前，先登录 [Codex CLI](https://developers.openai.com/codex/cli/)。策略以你的本机权限运行，请仅运行可信代码。Linux 和 Windows 的网页与模拟器支持仍在测试中。
-
-### 使用安装包
-
-在 wheel 文件所在目录运行以下命令。安装包已包含编译好的前端，无需安装 Node.js。目前尚未发布到 PyPI。
-
-```sh
-uv tool install --python 3.12 ./hl_lab-0.1.0-py3-none-any.whl
-hl setup
-hl
-```
-
-首次安装会把两个内置项目放到 `~/.hl-lab/projects/`，并下载灵巧手模型。另行运行 `hl setup chrono` 准备泊车模拟器，需数 GB 空间。已在 Apple Silicon 上测试，其他平台需自行安装 micromamba 并有对应的 PyChrono 包。重复执行安装命令会复用已下载的模型，保留已有项目文件。会话保存在 `~/.hl-lab/data/`，升级工具时继续保留。
-
-### 从源码运行
-
-安装 [Node.js 和 npm](https://nodejs.org/) 用于构建前端。在 macOS 或 Linux 的终端运行以下命令。
+从源码运行 HL Lab。请先安装 Git、[uv](https://docs.astral.sh/uv/)、[Node.js 和 npm](https://nodejs.org/)、curl 和支持 libx264 的 [FFmpeg](https://ffmpeg.org/)。开始研究前，先登录 [Codex CLI](https://developers.openai.com/codex/cli/)。策略以你的本机权限运行，请仅运行可信代码。
 
 ```bash
 git clone https://github.com/zysilm/heuristic-learning-lab.git
 cd heuristic-learning-lab
-./hl setup
+```
+
+### macOS 和 Linux
+
+在仓库根目录选择一条安装命令。默认只准备灵巧手，**自动泊车需要显式安装 Chrono**。
+
+| 首次使用 | 安装命令 |
+| --- | --- |
+| 灵巧手转笔（默认） | `./hl setup` |
+| 自动泊车 | `./hl setup chrono` |
+| 两个实验 | `./hl setup && ./hl setup chrono` |
+| 只体验网页 | `./hl setup --minimal` |
+
+安装完成后，运行以下命令启动网页。以后每次启动也只需这一行。
+
+```bash
 ./hl
 ```
 
-Windows 用户可在仓库中依次运行 `npm ci`、`npm run build` 和 `uv build`，进入 `dist/` 后按上方的安装包流程操作。源码版的项目和数据保存在仓库内。用 `./hl setup --minimal` 可跳过模型下载。
+### Windows PowerShell
+
+```powershell
+uv sync --locked --no-install-project --python 3.12
+npm ci
+npm run build
+.\.venv\Scripts\python.exe -B -m src.prepare hand
+.\.venv\Scripts\python.exe -B -m src
+```
+
+要跑泊车，把准备命令里的 `hand` 换成 `chrono`。两个项目都需要，就分别执行一次准备命令。只想打开网页，可以跳过准备命令。
+
+### 安装了什么？
+
+- **网页和灵巧手**。macOS 和 Linux 上的默认安装会创建 Python 3.12 环境、构建网页并下载 Dex5-S 模型。Windows 上的命令分步完成这些操作。
+- **自动泊车**。Chrono 使用独立的 PyChrono 环境、车辆资源和渲染回放的浏览器，需要数 GB 磁盘空间。安装时会优先复用本机 Chrome。3D 回放需要 WebGL 2。已在 Apple Silicon Mac 上验证 Chrono 安装流程，其他平台需在 PATH 中提供 `micromamba`，并有可用的 PyChrono 10.0.0 构建。Linux 和 Windows 支持仍在测试中。
 
 ### 开始实验
 
-启动时会自动打开 [HL Lab](http://127.0.0.1:8765)。下次只需运行 `hl`，源码版则运行 `./hl`。使用 `--no-browser` 可只打印网址，用 `--port 8767` 可指定其他端口。
+启动后会自动打开 [HL Lab](http://127.0.0.1:8765)。以后在仓库根目录运行 `./hl` 即可，Windows 上运行 `.\.venv\Scripts\python.exe -B -m src`。加上 `--no-browser` 可只打印网址，用 `--port 8767` 可指定其他端口。
+
+项目位于 `projects/`，会话、提交的策略和视频保存在 `data/sessions/`。需要备份实验时，请保留会话目录。单独复制 SQLite 索引无法恢复回放。
 
 1. 选择项目，点击 **新建会话**。填写名称，选择模型和推理强度，点击 **启动 Goal 研究**。
 2. 在 **会话概览** 看回放，在 **研究活动** 查看命令。需要调整目标时，点击 **暂停研究**，再通过 **继续研究** 补充要求。
@@ -85,4 +101,6 @@ Windows 用户可在仓库中依次运行 `npm ci`、`npm run build` 和 `uv bui
 
 > $create-project 帮我设计一个仓库机器人实验。先讨论仿真环境和成功标准，暂时不写文件。
 
-运行前检查生成的代码。如果项目提供安装脚本，审核后执行 `hl setup <项目 ID>`（源码版用 `./hl setup <项目 ID>`）。工作区边界、评测与回放接口见 [开发指南](docs/project-guide.md)。
+运行前检查生成的代码。如果项目提供 `prepare.py` 安装脚本，审核后执行 `./hl setup <项目 ID>`（Windows 上将准备命令中的 `hand` 换成项目 ID）。工作区边界、评测与回放接口见 [开发指南](docs/project-guide.md)。
+
+各项目可以独立管理依赖。收录为内置项目前，维护者会检查安装脚本，并评估能否复用已有的仿真环境。
