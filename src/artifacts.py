@@ -27,7 +27,7 @@ def snapshot(work, log):
                 if (
                     not stat.S_ISREG(mode.st_mode)
                     or mode.st_nlink != 1
-                    or "\\" in str(rel)
+                    or "\\" in rel.as_posix()
                 ):
                     raise ValueError("Unsafe submission entry")
                 if "__pycache__" in rel.parts or file.name == ".DS_Store":
@@ -38,10 +38,10 @@ def snapshot(work, log):
                         "rb",
                         opener=open_regular,
                     ) as f,
-                    archive.open(str(rel), "w", force_zip64=True) as out,
+                    archive.open(rel.as_posix(), "w", force_zip64=True) as out,
                 ):
                     shutil.copyfileobj(f, out)
-                size += archive.getinfo(str(rel)).file_size
+                size += archive.getinfo(rel.as_posix()).file_size
                 count += 1
         if count:
             path.replace(log / "artifact.zip")
