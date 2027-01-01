@@ -7,7 +7,9 @@ Set a goal, let an AI agent experiment in simulation, and test each round’s co
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#try-the-included-experiments">Try the experiments</a> ·
-  <a href="#research-with-hl-lab">Research with HL Lab</a>
+  <a href="#research-with-hl-lab">Research with HL Lab</a> ·
+  <a href="#cite-this-repository">Cite this repository</a> ·
+  <a href="#references">References</a>
 </p>
 
 <p align="center">
@@ -151,3 +153,32 @@ Codex drafts the task, environment and controller interface from your descriptio
 > $create-project I want to study perpendicular parking with Project Chrono. First check whether the simulator runs on my machine. Walk me through what the controller can observe and how to score collisions and clearance. Wait for us to agree on the design before creating the project.
 
 [Included sessions](sessions/) · [Sharing sessions](docs/sessions.md) · [Project development guide (中文)](docs/project-guide.md)
+
+## Cite this repository
+
+If you use HL Lab in your research, add this entry to your `.bib` file and cite it with `\cite{song2026hllab}`. For reproducibility, report the Git commit and the session and round you evaluated.
+
+```bibtex
+@misc{song2026hllab,
+  author       = {Song, Ziyang},
+  title        = {{HL Lab}: {Heuristic Learning Lab}},
+  year         = {2026},
+  howpublished = {GitHub repository},
+  url          = {https://github.com/zysilm/heuristic-learning-lab}
+}
+```
+
+## References
+
+### Heuristic learning and pen spinning
+
+Jiayi Weng’s [Learning Beyond Gradients](https://trinkle23897.github.io/learning-beyond-gradients/) introduced the idea that inspired HL Lab. A coding agent can learn a task by testing and revising a program. His follow-up post [Beating Neural Nets with Code](https://trinkle23897.github.io/beating-neural-nets/) demonstrates this approach with a hand that catches a falling pen and spins it for a minute.
+
+[Unitree Robotics](https://github.com/unitreerobotics/unitree_dex5s_pen_spin/tree/c94e1e8496f743f469d14475475166b14923747c) provided the Dex5-S hand and pen models. HL Lab loads the 16 mm scene and joint friction parameters from [Weng’s pen-spinning experiment](https://github.com/Trinkle23897/beating-neural-nets/tree/0a8b3111993b4d71584fcee4a73641dab42c0d54/unitree). The three controllers in the included session were developed in HL Lab.
+
+### Simulation and task models
+
+- **Robotics.** Both hand projects use [MuJoCo](https://github.com/google-deepmind/mujoco) for dynamics and contact. See Todorov, Erez and Tassa, [MuJoCo: A Physics Engine for Model-Based Control](https://doi.org/10.1109/IROS.2012.6386109).
+- **Automated parking (ADAS).** [Chrono::Vehicle](https://doi.org/10.1504/IJVP.2019.097096) supplies the [Sedan model](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_models/vehicle/sedan) and [TMeasy tire dynamics](https://api.projectchrono.org/10.0.0/wheeled_tire.html). [Three.js](https://threejs.org/) renders the parking scene in Playground and replays.
+- **Robotic handwriting.** The Panda arm and Allegro hand assembly comes from [SafePBDS](https://github.com/Stanford-TML/SafePBDS/tree/a15e85b735caa0d0f9af485bba241dfc2e9e0fa1) by [Wu et al.](https://arxiv.org/abs/2605.21811). The desk, paper and pressure-dependent ink model draw on [DexWriting](https://github.com/WillChan9/DexWriting/tree/310689a72f3cc1e506493a8dbd1eab362c0f3aa5) and Chen et al.’s [Grip, Trace, Write](https://arxiv.org/abs/2611.10451).
+- **Writing targets.** The fixed target and stroke references use [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) data distributed with DexWriting. Playground renders custom text with [LXGW WenKai Lite](https://github.com/lxgw/LxgwWenKai-Lite/releases/tag/v1.530).

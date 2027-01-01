@@ -7,7 +7,9 @@
   <a href="README.md">English</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#试玩内置实验">试玩内置实验</a> ·
-  <a href="#用-hl-lab-做研究">用 HL Lab 做研究</a>
+  <a href="#用-hl-lab-做研究">用 HL Lab 做研究</a> ·
+  <a href="#引用本仓库">引用本仓库</a> ·
+  <a href="#参考资料">参考资料</a>
 </p>
 
 <p align="center">
@@ -151,3 +153,32 @@ Codex 会根据描述生成任务说明、实验环境和控制接口，期间�
 > $create-project 我想用 Project Chrono 研究垂直车位倒车入库。先检查这台电脑能否运行模拟器，再和我讨论控制器能看到哪些信息、怎样评估碰撞和安全间距。等我们确认方案后再创建项目。
 
 [内置会话](sessions/) · [分享会话](docs/sessions.md#分享会话) · [项目开发指南](docs/project-guide.md)
+
+## 引用本仓库
+
+如果你的研究使用了 HL Lab，可将以下条目加入 `.bib` 文件，在 LaTeX 正文中使用 `\cite{song2026hllab}` 引用。为方便复现，请在实验说明中注明 Git 提交号、会话和评测轮次。
+
+```bibtex
+@misc{song2026hllab,
+  author       = {Song, Ziyang},
+  title        = {{HL Lab}: {Heuristic Learning Lab}},
+  year         = {2026},
+  howpublished = {GitHub repository},
+  url          = {https://github.com/zysilm/heuristic-learning-lab}
+}
+```
+
+## 参考资料
+
+### 启发式学习与灵巧手转笔
+
+HL Lab 的研究思路来自 Jiayi Weng 的文章 [Learning Beyond Gradients](https://trinkle23897.github.io/learning-beyond-gradients/)。智能体通过反复试验和修改程序来学习任务。在后续文章 [Beating Neural Nets with Code](https://trinkle23897.github.io/beating-neural-nets/) 中，他用这个方法让灵巧手接住掉落的笔，持续转动一分钟。
+
+[宇树科技的转笔项目](https://github.com/unitreerobotics/unitree_dex5s_pen_spin/tree/c94e1e8496f743f469d14475475166b14923747c)提供了 Dex5-S 灵巧手和笔的模型。HL Lab 沿用 [Weng 的转笔实验](https://github.com/Trinkle23897/beating-neural-nets/tree/0a8b3111993b4d71584fcee4a73641dab42c0d54/unitree)中的仿真场景和关节摩擦参数，笔杆直径为 16 mm。内置会话中的三个控制器均由智能体在 HL Lab 中开发。
+
+### 仿真环境与任务模型
+
+- **机器人仿真**。两个灵巧手项目均使用 [MuJoCo](https://github.com/google-deepmind/mujoco) 求解动力学与接触。相关论文为 Todorov、Erez 和 Tassa 的 [MuJoCo: A Physics Engine for Model-Based Control](https://doi.org/10.1109/IROS.2012.6386109)。
+- **自动泊车（ADAS）**。[Chrono::Vehicle](https://doi.org/10.1504/IJVP.2019.097096) 提供 [Sedan 车辆模型](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_models/vehicle/sedan)和 [TMeasy 轮胎模型](https://api.projectchrono.org/10.0.0/wheeled_tire.html)。Playground 和回放使用 [Three.js](https://threejs.org/) 渲染泊车场景。
+- **灵巧手书写**。Panda 机械臂与 Allegro 右手的装配模型来自 [Wu 等人](https://arxiv.org/abs/2605.21811)的 [SafePBDS](https://github.com/Stanford-TML/SafePBDS/tree/a15e85b735caa0d0f9af485bba241dfc2e9e0fa1)。桌面、纸张和随压力变化的落墨模型参考了 [DexWriting](https://github.com/WillChan9/DexWriting/tree/310689a72f3cc1e506493a8dbd1eab362c0f3aa5) 及 Chen 等人的论文 [Grip, Trace, Write](https://arxiv.org/abs/2611.10451)。
+- **书写目标**。固定目标图和笔顺参考使用 DexWriting 收录的 [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) 数据。Playground 使用[霞鹜文楷 Lite](https://github.com/lxgw/LxgwWenKai-Lite/releases/tag/v1.530) 生成自定义目标图。
