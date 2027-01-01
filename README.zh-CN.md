@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://pypi.org/project/hl-lab/"><img alt="PyPI" src="https://img.shields.io/pypi/v/hl-lab"></a>
+  <a href="https://pypi.org/project/hl-lab/"><img alt="PyPI 0.1.0" src="https://img.shields.io/badge/PyPI-v0.1.0-0073b7"></a>
   <a href="https://github.com/zysilm/heuristic-learning-lab/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/zysilm/heuristic-learning-lab/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://www.python.org/downloads/"><img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-3776ab"></a>
   <a href="https://developers.openai.com/codex/cli/"><img alt="Codex CLI" src="https://img.shields.io/badge/agent-Codex_CLI-007361"></a>
