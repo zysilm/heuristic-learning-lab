@@ -46,7 +46,7 @@ Open **Playground** in a session, choose a round and confirm project trust. HL L
 3. Drag the road to orbit and scroll or use **+** and **−** to zoom. Select **Top** for an overhead view or switch to **Front** or **Rear** to inspect clearances. Select **Orbit** to restore the default camera.
 4. Choose **Run parking trial** to execute a reviewed policy in a separate Python process with your local permissions and a 50-second wall-clock timeout. Pause, change speed or scrub through the replay. **Edit start** retains the custom pose. Changing rounds resets the scene.
 
-The steering dial shows the rate-limited input as a percentage. Its rotation follows the [Chrono Sedan pinion angle](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono_models/vehicle/sedan/Sedan_RackPinion.cpp) with interpolation between replay samples. **Front wheel angle** shows the mean of the two measured front wheel angles. The pedal bars show driver commands, excluding simulated idle drive. Results include final front and rear gaps and peak acceleration on each axis. Trials use the session's `parking.Env` and leave saved trajectories and official scores unchanged.
+The steering dial shows the rate-limited input as a percentage. The wheel icon turns 450° in either direction from center (2.5 turns lock to lock), with interpolation between replay samples. **Front wheel angle** shows the mean of the two measured front wheel angles. The pedal bars show driver commands, excluding simulated idle drive. Results include final front and rear gaps and peak acceleration on each axis. Trials use the session's `parking.Env` and leave saved trajectories and official scores unchanged.
 
 ## Scope
 

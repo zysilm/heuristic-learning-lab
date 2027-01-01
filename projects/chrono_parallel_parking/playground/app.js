@@ -1,8 +1,8 @@
 const $ = (id) => document.getElementById(id),
   canvas = document.querySelector("canvas"),
   rad = Math.PI / 180;
-// Chrono 10.0 Sedan_RackPinion.cpp: 80 mm rack travel / 30 mm pinion radius.
-const pinionLockDegrees = 0.08 / 0.03 / rad;
+// Display the driver's steering wheel with 2.5 turns lock to lock.
+const wheelLockDegrees = (2.5 * 360) / 2;
 const outcomes = {
   overspeed: "Speed limit exceeded",
   error: "Physics error",
@@ -225,7 +225,7 @@ canvas.onwheel = (e) => {
 };
 function drawSteering(turn) {
   // Positive steering turns left.
-  $("wheel").style.transform = `rotate(${-pinionLockDegrees * turn}deg)`;
+  $("wheel").style.transform = `rotate(${-wheelLockDegrees * turn}deg)`;
   const percent = Math.round(Math.abs(turn) * 100);
   $("steer").textContent = percent
     ? (turn > 0 ? "L " : "R ") + percent + "%"
