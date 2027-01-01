@@ -61,10 +61,57 @@ cd heuristic-learning-lab
 
 ## 用 Codex 做研究
 
-想让 Codex 跑实验时，再登录 [Codex CLI](https://developers.openai.com/codex/cli/)。研究会使用你的 Codex 额度。
+**项目**定义研究任务、实验环境和成功标准。每个**会话**是这个项目下的一次独立实验。一次实验可以做很多轮，你可以根据上一轮的结果，让 Codex 继续测试、改进策略。
 
-- 打开任一自带会话，点击 **继续研究**，给 Codex 提个新要求，例如“笔落在指尖附近时，也要让它保持水平旋转”。
-- 想从头挑战 [DexWriting 灵巧手书写](projects/dexwriting_penmanship/README.md)，运行 `./hl setup dexwriting_penmanship`，在项目页点击 **新建会话**。这个项目尚无现成策略，目标是让灵巧手拾笔写出「新年好」。
-- 有其他想法，可以点击 **新建项目** 描述任务，也可以在 Codex 里使用[项目创建技能](.agents/skills/create-project/SKILL.md)。
+先登录 [Codex CLI](https://developers.openai.com/codex/cli/)。创建项目和运行研究都会使用你的 Codex 额度。
+
+### 继续研究，改进现有策略
+
+内置转笔实验中，第 1 轮让笔转了起来，笔身扫出一个圆锥。第 2 轮要求改成水平旋转。第 3 轮把目标定为在至少 80% 的随机落笔试验中保持水平旋转满一分钟。
+
+打开 **Sustained Horizontal Pen Spinning** 会话，点击 **继续研究**。Codex 会沿用已有的代码、策略和历轮要求。① 填写本轮想改进的地方，② 点击 **启动 Goal 研究**，就能开始第 4 轮。
+
+> 保留第 3 轮策略作为基线。把水平转满 60 秒的成功率提高到 90%。用同一批 256 次全新随机落笔比较两版策略。
+
+<details>
+<summary>查看第 4 轮的填写示例</summary>
+
+<img src="docs/img/resume-zh.png" width="526" alt="继续研究窗口，标出了本轮补充说明和启动 Goal 研究按钮">
+
+</details>
+
+### 新建会话，换个思路从头做
+
+在 **Chrono 自动侧方停车** 项目页点击 **新建会话**。Codex 会从项目的初始文件开始第 1 轮，使用独立的工作目录和对话。内置实验的两轮成果都会保留。
+
+① 给会话取名「短车位停车」，② 写下想重点研究的问题（可选），③ 点击 **启动 Goal 研究**。
+
+> 从零设计停车策略。重点研究短车位中的剐蹭，单独统计最短的 10% 车位的成功率。
+
+<details>
+<summary>查看新建停车会话的填写示例</summary>
+
+<img src="docs/img/new-session-zh.png" width="526" alt="新建独立会话窗口，标出了会话名称、本轮补充说明和启动 Goal 研究按钮">
+
+</details>
+
+### 新建项目，研究另一个问题
+
+**在仪表盘里**，点击侧栏的 **新建项目**，取名「仓库机器人避障」。① 在研究目标里写清机器人能看到什么、能做什么、怎样计分，② 点击 **使用 Codex 创建项目**。
+
+> 在 10 × 10 的网格仓库里随机摆放货架，保证起点到出口有路。机器人每步只能看到相邻四格，向上下左右移动一格。比较 100 步内到达出口的成功率，成功率相同时步数越少越好。
+
+Codex 会根据描述生成任务说明、实验环境和控制接口，期间不会下载资源或读取外部文件。检查项目后，点击 **新建会话** 才会开始研究。
+
+<details>
+<summary>查看仓库机器人项目的填写示例</summary>
+
+<img src="docs/img/new-project-zh.png" width="526" alt="新建研究项目窗口，标出了研究目标和使用 Codex 创建项目按钮">
+
+</details>
+
+如果需要接入外部模拟器，可以**在 Codex 里**打开本仓库，用 [`$create-project` 技能](.agents/skills/create-project/SKILL.md)一起设计任务。比如想从侧方停车扩展到垂直车位，可以直接发送下面这段话。
+
+> $create-project 我想用 Project Chrono 研究垂直车位倒车入库。先检查这台电脑能否运行模拟器，再和我讨论控制器能看到哪些信息、怎样评估碰撞和安全间距。等我们确认方案后再创建项目。
 
 [内置会话](sessions/) · [分享会话](docs/sessions.md#分享会话) · [项目开发指南](docs/project-guide.md)

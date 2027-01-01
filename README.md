@@ -61,10 +61,57 @@ Open the included [Chrono Parallel Parking](projects/chrono_parallel_parking/REA
 
 ## Research with Codex
 
-To run your own experiments, sign in to the [Codex CLI](https://developers.openai.com/codex/cli/). Research uses your Codex allowance.
+A **project** defines the task, the environment and how to measure success. A **session** is one experiment within that project. Each **round** gives Codex another chance to test and improve its solution.
 
-- **Resume** either included session and give Codex a new goal, such as “Keep the pen horizontal even when it lands near the fingertips.”
-- **New session** starts from scratch. Run `./hl setup dexwriting_penmanship` to try [DexWriting · Robotic Handwriting](projects/dexwriting_penmanship/README.md). The challenge is to teach a robot hand to pick up a pen and write 新年好. This project has no prebuilt controller.
-- **New project** lets you describe a different task. You can also use the [project skill](.agents/skills/create-project/SKILL.md) in Codex.
+Sign in to the [Codex CLI](https://developers.openai.com/codex/cli/) first. Creating projects and running rounds use your Codex allowance.
+
+### Resume an experiment to improve the controller
+
+The included pen-spinning session started with a cone-shaped spin. Round 2 asked for horizontal spins. Round 3 aimed to sustain them for a full minute on at least 80% of random drops.
+
+Open **Sustained Horizontal Pen Spinning** and click **Resume**. Codex picks up the saved code, controller and previous requests. ① Tell it what to improve. ② Click **Start Goal** to begin round 4.
+
+> Keep round 3 as the baseline. Aim for 90% success at 60 seconds of horizontal spinning. Compare both policies on the same 256 fresh drops.
+
+<details>
+<summary>See the round 4 instructions</summary>
+
+<img src="docs/img/resume-en.png" width="526" alt="Resume with the next target entered in Additional instructions and Start Goal highlighted">
+
+</details>
+
+### Start a new session to try another approach
+
+On the **Chrono Parallel Parking** project page, click **New session**. Codex starts at round 1 with the project's original files and a separate conversation. The included two-round experiment stays intact.
+
+① Name the session **Parking in tight spaces**. ② Add a focus for this experiment if you like. ③ Click **Start Goal**.
+
+> Design a parking controller from scratch. Investigate collisions in tight spaces and report success separately for the shortest 10% of slots.
+
+<details>
+<summary>See the new parking session</summary>
+
+<img src="docs/img/new-session-en.png" width="526" alt="New session with the name, parking instructions and Start Goal highlighted">
+
+</details>
+
+### Create a project for a different task
+
+**From the dashboard**, click **New project** in the sidebar and name it **Warehouse navigation**. ① Describe what the robot can see, what it can do and how to score a run. ② Click **Create project with Codex**.
+
+> Place random shelves on a 10 × 10 grid with a path to the exit. A robot sees only the four adjacent cells and moves one cell per step. Maximize the share of runs reaching the exit within 100 steps, then minimize steps.
+
+Codex drafts the task, environment and controller interface from your description, without fetching resources or reading external files. Review the project, then click **New session** to start research.
+
+<details>
+<summary>See the warehouse project form</summary>
+
+<img src="docs/img/new-project-en.png" width="526" alt="New project with the warehouse research goal and Create project with Codex highlighted">
+
+</details>
+
+**In Codex**, open this repository and use the [`$create-project` skill](.agents/skills/create-project/SKILL.md) to plan a task that needs an external simulator. Try this prompt to explore a different parking maneuver.
+
+> $create-project I want to study perpendicular parking with Project Chrono. First check whether the simulator runs on my machine. Walk me through what the controller can observe and how to score collisions and clearance. Wait for us to agree on the design before creating the project.
 
 [Included sessions](sessions/) · [Sharing sessions](docs/sessions.md) · [Project development guide (中文)](docs/project-guide.md)
