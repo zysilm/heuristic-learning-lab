@@ -27,7 +27,11 @@ def main():
     parser.add_argument(
         "--port", type=int, default=8765, help="Local port (default 8765)"
     )
-    setup = parser.add_subparsers(dest="command").add_parser(
+    commands = parser.add_subparsers(dest="command")
+    export = commands.add_parser("pack", help="Export a stopped session to sessions/<project>/")
+    export.add_argument("session")
+    export.add_argument("--force", action="store_true", help="Replace a previous export")
+    setup = commands.add_parser(
         "setup", help="Prepare built-in projects"
     )
     setup_arguments(setup)
@@ -35,6 +39,15 @@ def main():
     if not 0 <= args.port <= 65535:
         parser.error("Choose a port from 0 to 65535.")
     try:
+        if args.command == "pack":
+            from .session_pack import pack
+
+            session = runtime.folder(args.session)
+            archive = runtime.HOME / "sessions" / session.parent.name / (session.name + ".zip")
+            if archive.exists() and not args.force:
+                parser.error(f"{archive} exists. Use --force to replace it.")
+            print(pack(session, archive))
+            return
         if args.command == "setup":
             if not args.group:
                 setup.print_help()

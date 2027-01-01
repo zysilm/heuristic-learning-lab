@@ -8,7 +8,7 @@ import tomllib
 import tempfile
 from pathlib import Path
 
-from .runtime import ID, INSTALLED, PROJECTS, ROOT, check_assets, read_project
+from .runtime import DATA, HOME, ID, INSTALLED, PROJECTS, ROOT, check_assets, read_project
 
 
 def install_projects(project):
@@ -48,6 +48,9 @@ def resolve_group(name):
     groups = setup_settings()["groups"]
     if name == "all":
         return list(dict.fromkeys(p for members in groups.values() for p in members))
+    # Older checkouts and archived workspaces still mention the short group names.
+    name = {"dex5s": "dex5s_pen_spinning", "handwriting": "dexwriting_penmanship",
+            "chrono": "chrono_parallel_parking"}.get(name, name)
     if name in groups:
         return groups[name]
     if ID.fullmatch(name) and (PROJECTS / name / "project.toml").is_file():
@@ -110,6 +113,16 @@ def prepare(group):
                     shutil.copyfile(source / "workspace" / name, dest)
         if project or p.name in trusted:
             check_assets(p, meta)
+            restore_sessions(p.name)
+
+
+def restore_sessions(project):
+    from .session_pack import restore
+
+    for archive in sorted((HOME / "sessions" / project).glob("*.zip")):
+        dest = restore(archive, DATA)
+        if dest:
+            print(f"Restored session {dest.name} at {dest}")
 
 
 def main():

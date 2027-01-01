@@ -123,8 +123,8 @@ async function api(url: string, body?: Row) {
       找不到会话: "Session not found.",
       该会话正在运行或暂停中: "This session is already running or pausing.",
       "项目 ID 无效": "Invalid project ID.",
-      "需要未归档的会话、原工作目录和有效的 Codex 记录":
-        "Resuming requires an unarchived session, original workspace and valid Codex thread.",
+      需要未归档的会话和可用的研究工作目录:
+        "Resuming requires an unarchived session and an available workspace.",
       请填写会话名称: "Enter a session name.",
       请先暂停会话: "Pause the session first.",
       该会话未运行: "Session is not running.",
@@ -388,6 +388,8 @@ function goalUsage(item: Row, resume: boolean, note: string) {
     withNote,
   };
 }
+
+const canResume = (s: Row) => s.canResume ?? Boolean(s.thread);
 
 function App() {
   const [chinese, language] = useState(zh);
@@ -752,7 +754,7 @@ function App() {
                                 <button
                                   className="primary"
                                   disabled={
-                                    legacyBusy || !s.thread || !connected
+                                    legacyBusy || !canResume(s) || !connected
                                   }
                                   title={legacyHint}
                                   onClick={() => {
@@ -780,12 +782,13 @@ function App() {
                         )}
                       </p>
                     ) : (
-                      !s.thread &&
+                      !s.archived &&
+                      !canResume(s) &&
                       !currentActive && (
                         <p role="alert">
                           {tr(
-                            "Missing Codex thread ID. Check stderr.log for this round.",
-                            "未取得 Codex 会话 ID，无法恢复。请查看本轮\n                          stderr.log。",
+                            "Cannot resume. Check the session workspace.",
+                            "无法继续研究，请检查会话工作目录。",
                           )}
                         </p>
                       )
@@ -977,10 +980,15 @@ function App() {
                   <p>
                     {tr("Continue “", "沿用「")}
                     {s!.name}
-                    {tr(
-                      "” with its saved files and conversation in round",
-                      "」的 Codex 对话与已保存文件，开始第",
-                    )}{" "}
+                    {s!.thread
+                      ? tr(
+                          "” with its saved files and conversation in round",
+                          "」的 Codex 对话与已保存文件，开始第",
+                        )
+                      : tr(
+                          "” in a new Codex thread using the saved workspace and research history. Start round",
+                          "」的工作目录和研究记录，在新的 Codex 对话中开始第",
+                        )}{" "}
                     {s!.turns.length + 1}
                     {tr(".", " 轮。")}
                   </p>
@@ -1358,7 +1366,7 @@ function Sessions({ items, project, legacyHint, enter }: any) {
       ? "archive"
       : ["running", "pausing"].includes(s.status)
         ? "active"
-        : s.thread
+        : canResume(s)
           ? "resume"
           : "other";
   const matches = (s: Row, t: string) =>
@@ -1570,19 +1578,7 @@ function ProjectVideo({ sid, clips }: { sid: string; clips: Clip[] }) {
 }
 
 function Turns({ s, open }: any) {
-  const [n, set] = useState(s.turns.length),
-    [old, load] = useState<Row>();
-  useEffect(() => {
-    let stale = false;
-    load(undefined);
-    if (n < s.turns.length)
-      api("turn", { id: s.id, turn: String(n) })
-        .then((v) => !stale && load(v))
-        .catch((e) => !stale && load({ error: e.message }));
-    return () => {
-      stale = true;
-    };
-  }, [n, s.id, s.turns.length]);
+  const [n, set] = useState(s.turns.length);
   const t = s.turns[n - 1];
   return (
     <>
@@ -1633,63 +1629,116 @@ function Turns({ s, open }: any) {
             <summary>{tr("Session details", "会话信息")}</summary>
             <pre>
               {s.id}
-              {"\n"}Codex · {s.thread || tr("Waiting for thread", "等待记录")}
+              {n === s.turns.length && s.thread && "\nCodex · " + s.thread}
               {"\n"}data/sessions/{s.project}/{s.id}/turns/
               {String(n).padStart(4, "0")}/
             </pre>
           </details>
         </section>
       )}
-      {n === s.turns.length || old?.activity ? (
-        <Timeline
-          key={n}
-          s={n === s.turns.length ? s : { ...s, ...old }}
-          open={open}
-        />
-      ) : (
-        <p>{old?.error || tr("Loading…", "读取中…")}</p>
-      )}
+      <Timeline key={n} s={s} n={n} open={open} />
     </>
   );
 }
-function Timeline({ s, open }: any) {
+
+function Timeline({ s, n, open }: any) {
+  const [page, setPage] = useState(0);
+  const [order, setOrder] = useState("newest");
+  const [data, load] = useState<Row>();
+  // Reload just the live edge. Keep older pages still while reading them.
+  const live =
+    n === s.turns.length && page === 0 && order === "newest"
+      ? JSON.stringify(s.activity)
+      : "";
+  useEffect(() => {
+    if (!n) return;
+    let stale = false;
+    api("turn", { id: s.id, turn: String(n), page: String(page), order })
+      .then((v) => !stale && load(v))
+      .catch((e) => !stale && load({ error: e.message }));
+    return () => {
+      stale = true;
+    };
+  }, [n, s.id, page, order, live]);
+  const change = (next: number) => {
+    load(undefined);
+    setPage(next);
+  };
+  const rows = n ? data?.activity : s.activity.slice().reverse();
   return (
     <section>
-      <h2>
-        <Activity />
-        {tr("Activity", "研究活动")}
-      </h2>
-      <p>
-        {tr(
-          "Last 24 public commands and updates in this round",
-          "本轮最近 24 条公开命令与说明",
+      <div className="row activityPages">
+        <h2>
+          <Activity />
+          {tr("Activity", "研究活动")}
+        </h2>
+        {data?.activity && (
+          <>
+            <small>
+              {data.total} {tr("entries", "条记录")}
+            </small>
+            <select
+              aria-label={tr("Activity order", "活动排序")}
+              value={order}
+              onChange={(e) => {
+                setOrder(e.target.value);
+                change(0);
+              }}
+            >
+              <option value="newest">{tr("Newest first", "最新在前")}</option>
+              <option value="oldest">{tr("Oldest first", "最早在前")}</option>
+            </select>
+            {data.pages > 1 && (
+              <div className="row">
+                <button disabled={!page} onClick={() => change(page - 1)}>
+                  {tr("Previous", "上一页")}
+                </button>
+                <select
+                  aria-label={tr("Activity page", "活动页码")}
+                  value={page}
+                  onChange={(e) => change(Number(e.target.value))}
+                >
+                  {Array.from({ length: data.pages }, (_, i) => (
+                    <option key={i} value={i}>
+                      {i + 1} / {data.pages}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  disabled={page + 1 >= data.pages}
+                  onClick={() => change(page + 1)}
+                >
+                  {tr("Next", "下一页")}
+                </button>
+              </div>
+            )}
+          </>
         )}
-      </p>
-      {s.activity
-        .slice()
-        .reverse()
-        .map((a: Row, i: number) => (
-          <details key={i} className="log">
-            <summary>
-              <Terminal />
-              <span>
-                {
-                  (a.message || a.command || "")
-                    .replace(/^.*? -lc ['"]?/, "")
-                    .split("\n")[0]
-                }
-              </span>
-              <b>
-                {a.message
-                  ? tr("Update", "说明")
-                  : a.exit === 0
-                    ? tr("Done", "完成")
-                    : tr("Exit", "退出") + " " + a.exit}
-              </b>
-            </summary>
-            <pre>{a.message || a.command + "\n" + a.output}</pre>
-          </details>
-        ))}
+      </div>
+      {!rows && <p>{data?.error || tr("Loading…", "读取中…")}</p>}
+      {rows?.map((a: Row, i: number) => (
+        <details key={a.number ?? i} className="log">
+          <summary>
+            {a.number && <small>#{a.number}</small>}
+            <Terminal />
+            <span>
+              {
+                (a.message || a.command || "")
+                  .replace(/^.*? -lc ['"]?/, "")
+                  .split("\n")[0]
+              }
+            </span>
+            <b>
+              {a.message !== undefined
+                ? tr("Update", "说明")
+                : a.exit === 0
+                  ? tr("Done", "完成")
+                  : tr("Exit", "退出") + " " + a.exit}
+            </b>
+          </summary>
+          <pre>{a.message ?? a.command + "\n" + a.output}</pre>
+        </details>
+      ))}
       <details>
         <summary>{tr("Initial instructions", "初始研究指令")}</summary>
         <pre>{s.goal}</pre>

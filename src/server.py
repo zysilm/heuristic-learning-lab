@@ -288,6 +288,14 @@ class Handler(BaseHTTPRequestHandler):
                     lab.edit(o["id"], archived=self.path == "/api/archive")
                 )
             if self.path == "/api/turn":
+                if "page" in o:
+                    from . import history
+
+                    return self.reply(
+                        history.page(
+                            o["id"], int(o["turn"]), int(o["page"]), o.get("order", "newest")
+                        )
+                    )
                 return self.reply(lab.history(o["id"], int(o["turn"])))
             if self.path == "/api/stop":
                 lab.stop(o["id"])

@@ -976,3 +976,13 @@ section.playground {
 .playground:fullscreen iframe {
   flex: 1;
 }
+.activityPages {
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.activityPages small {
+  margin-right: auto;
+}
+.activityPages select {
+  width: auto;
+}

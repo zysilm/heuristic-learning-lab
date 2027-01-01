@@ -421,14 +421,16 @@ def summary(d):
     if m["turns"][-1].get("mode") == "goal" and not m["turns"][-1].get("ended"):
         m["turns"][-1].update(goal_info(log))
     goal = (d / "goal.md").read_text(encoding="utf-8")
+    resumable = can_resume(d, m)
     return dict(
+        canResume=resumable,
         **m,
         id=d.name,
         project=d.parent.name,
         goal=goal,
         goalLengths=goal_lengths(
             d, m["turns"], resume_goal(goal, m), m.get("language") == "en"
-        ) if m.get("thread") and not m.get("archived") else None,
+        ) if resumable else None,
         events=[],
         activity=recent(log),
         status=m["turns"][-1]["status"],
@@ -471,7 +473,9 @@ def finish(d, state):
         except OSError:
             pass
     tid = thread_id(log)
-    if tid and not m["thread"]:
+    first = next(lines(log / "agent.jsonl"), {})
+    replaced = first.get("replaced_thread")
+    if tid and (not m["thread"] or (replaced == m["thread"] and first.get("thread_id") == tid)):
         m["thread"] = tid
     elif tid and tid != m["thread"]:
         state = "failed"
@@ -689,6 +693,11 @@ def start(id, name="", note="", model="", effort=""):
         )
 
 
+def can_resume(d, m):
+    work = d / "work"
+    return not m.get("archived") and work.is_dir() and not invalid_link(work)
+
+
 def resume(sid, note="", model="", effort=""):
     validate_model(model, effort)
     with guard:
@@ -696,8 +705,8 @@ def resume(sid, note="", model="", effort=""):
         m = metadata(d)
         if sid in processes or m["turns"][-1]["status"] in ("running", "pausing"):
             raise ValueError("该会话正在运行或暂停中")
-        if m["archived"] or not m["thread"] or not (d / "work").is_dir():
-            raise ValueError("需要未归档的会话、原工作目录和有效的 Codex 记录")
+        if not can_resume(d, m):
+            raise ValueError("需要未归档的会话和可用的研究工作目录")
         task = resume_goal((d / "goal.md").read_text(encoding="utf-8"), m)
         return launch(
             d,
