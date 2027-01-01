@@ -57,15 +57,15 @@ def check(directory, wheel):
     assert "HL Lab" in run(app, "--version").stdout
     before = run(app, "--no-browser", ok=False)
     assert before.returncode and "hl setup" in before.stderr
-    run(app, "setup", "dex5s")
-    chrono = home / "projects/chrono"
-    hand = home / "projects/hand"
+    run(app, "setup", "dex5s_pen_spinning")
+    chrono = home / "projects/chrono_parallel_parking"
+    hand = home / "projects/dex5s_pen_spinning"
     assert hand.is_dir() and not chrono.exists()
     sentinel = home / "data/user-note"
     sentinel.parent.mkdir(exist_ok=True)
     sentinel.write_text("keep")
     for _ in range(2):
-        result = run(app, "setup", "dex5s", ok=False)
+        result = run(app, "setup", "dex5s_pen_spinning", ok=False)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
     assert sentinel.read_text() == "keep"
@@ -79,7 +79,7 @@ def check(directory, wheel):
     )
     assert not chrono.exists()
     # Add the parking fixture for browser checks without downloading PyChrono.
-    run(python, "-c", "from hl_lab.prepare import install_projects; install_projects('chrono')")
+    run(python, "-c", "from hl_lab.prepare import install_projects; install_projects('chrono_parallel_parking')")
     assert (chrono / "visualization/film.html").is_file()
     assert not (chrono / "workspace/chrono.ready").exists()
     run(
@@ -90,7 +90,7 @@ def check(directory, wheel):
         cwd=chrono / "workspace",
     )
     if "--chrono" in sys.argv:
-        run(app, "setup", "chrono")
+        run(app, "setup", "chrono_parallel_parking")
         test = directory / "case"
         test.mkdir()
         nominal = test / "nominal"
@@ -142,7 +142,7 @@ def check(directory, wheel):
             assert get("app.js") and get("app.css")
             assert json.loads(get("api/sessions")) == []
             projects = json.loads(get("api/projects"))
-            assert {p["id"] for p in projects} == {"hand", "chrono"}
+            assert {p["id"] for p in projects} == {"dex5s_pen_spinning", "chrono_parallel_parking"}
             assert all(p["renderer"] and p["playground"] for p in projects)
             conflict = run(
                 app, "--port", url.split(":")[-1].rstrip("/"), "--no-browser", ok=False
@@ -159,7 +159,7 @@ def check(directory, wheel):
                     page.on("pageerror", lambda e: errors.append(str(e)))
                     page.goto(url)
                     page.get_by_text(
-                        "Autonomous Parallel Parking", exact=True
+                        "Chrono Parallel Parking", exact=True
                     ).first.click()
                     page.get_by_role("button", name="New project", exact=True).click()
                     for option in ("visualization", "playground"):
@@ -184,7 +184,7 @@ if __name__ == "__main__":
         files = set(archive.namelist())
         assert "hl_lab/bundle/.agents/skills/create-project/SKILL.md" in files
         assert "hl_lab/bundle/schemas/presentation.json" in files
-        writing = "hl_lab/bundle/projects/handwriting/"
+        writing = "hl_lab/bundle/projects/dexwriting_penmanship/"
         assert writing + "workspace/target.png" in files
         assert not any(f.startswith(writing) and f.endswith(".ttf") for f in files)
         assert writing + "workspace/dex_hand/dex_hand_noarm.skn" in files

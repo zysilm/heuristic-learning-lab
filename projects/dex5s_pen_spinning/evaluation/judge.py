@@ -16,7 +16,7 @@ import time
 
 import numpy as np
 import mujoco as mj
-from projects.hand.workspace.arena import world, shaft, PLANT
+from projects.dex5s_pen_spinning.workspace.arena import world, shaft, PLANT
 
 ROOT = Path(__file__).resolve().parents[3]
 PRIVATE = ROOT / "data/hand/private"

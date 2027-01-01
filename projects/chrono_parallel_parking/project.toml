@@ -1,5 +1,6 @@
-id = "chrono"
-name = "Autonomous Parallel Parking"
+id = "chrono_parallel_parking"
+name = "Chrono 自动侧方停车"
+name_en = "Chrono Parallel Parking"
 language = "en"
 artifact = "compact"
 copyable = false

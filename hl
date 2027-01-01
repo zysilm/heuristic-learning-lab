@@ -6,14 +6,14 @@ case "${1:-dashboard}" in
 setup)
     exec uv run --no-project --python 3.12 -m src.bootstrap "$@"
     ;;
-dashboard|--*)
+dashboard|pack|--*)
     if [ "${1:-}" = dashboard ]; then shift; fi
     if [ ! -x .venv/bin/python ] || [ ! -f src/dist/app.js ] || [ ! -f src/dist/app.css ]; then
         echo "请先运行 ./hl setup" >&2
         exit 1
     fi
     exec .venv/bin/python -m src "$@" ;;
-judge) shift; exec .venv/bin/python -m projects.hand.evaluation.judge "$@" ;;
+judge) shift; exec .venv/bin/python -m projects.dex5s_pen_spinning.evaluation.judge "$@" ;;
 index) exec .venv/bin/python -c 'from src.runtime import index;print(len(index()),"sessions")' ;;
-*) echo "usage: ./hl [setup [GROUP]|dashboard|judge|index]"; exit 1 ;;
+*) echo "usage: ./hl [setup [GROUP]|dashboard|pack SESSION|judge|index]"; exit 1 ;;
 esac

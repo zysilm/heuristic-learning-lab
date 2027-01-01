@@ -18,7 +18,7 @@ def interpreter():
             )
             if candidate.is_file():
                 return candidate
-    raise RuntimeError("Run ./hl setup chrono from the lab root first.")
+    raise RuntimeError("Run ./hl setup chrono_parallel_parking from the lab root first.")
 
 
 if __name__ == "__main__":

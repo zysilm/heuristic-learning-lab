@@ -5,9 +5,9 @@ from unittest.mock import patch
 
 import numpy as np
 
-from projects.hand.visualization.gallery import positions
-from projects.hand.workspace import arena
-from projects.hand.workspace._observer import Observer
+from projects.dex5s_pen_spinning.visualization.gallery import positions
+from projects.dex5s_pen_spinning.workspace import arena
+from projects.dex5s_pen_spinning.workspace._observer import Observer
 
 
 class Environment(unittest.TestCase):

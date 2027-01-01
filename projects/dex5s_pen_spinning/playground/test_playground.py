@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from projects.hand.workspace.arena import shaft
+from projects.dex5s_pen_spinning.workspace.arena import shaft
 
 from .server import HERE, digest, initial, simulate, validate
 

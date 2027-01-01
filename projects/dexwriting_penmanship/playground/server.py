@@ -30,7 +30,7 @@ def sheet(text):
     if sum(1 if c.isascii() else 2 for c in text) > 16:
         raise ValueError("Use up to 8 Han characters or 16 Latin letters, digits or spaces.")
     if not FONT.is_file():
-        raise ValueError("Run ./hl setup handwriting to install the offline Kai font.")
+        raise ValueError("Run ./hl setup dexwriting_penmanship to install the offline Kai font.")
     # Typeset with a shared baseline at high resolution. Fit the entire line,
     # including descenders, before downsampling to the 1 mm target raster.
     font = ImageFont.truetype(str(FONT), 256)

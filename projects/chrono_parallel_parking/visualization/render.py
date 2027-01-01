@@ -176,7 +176,7 @@ def render(work, out):
 if __name__ == "__main__":
     if Path(sys.prefix).resolve() != VIEWER:
         if not PYTHON.is_file():
-            raise SystemExit("Run ./hl setup chrono to install the 3D viewer.")
+            raise SystemExit("Run ./hl setup chrono_parallel_parking to install the 3D viewer.")
         raise SystemExit(
             subprocess.call(
                 [PYTHON, "-IB", str(Path(__file__).resolve()), *sys.argv[1:]]

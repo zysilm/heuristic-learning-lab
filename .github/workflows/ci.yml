@@ -50,18 +50,18 @@ jobs:
       - name: Exercise sessions, snapshots and simulators
         run: |
           uv sync --locked --no-install-project
-          uv run --no-sync python -B -m src.prepare dex5s
+          uv run --no-sync python -B -m src.prepare dex5s_pen_spinning
           uv run --no-sync python -B -m unittest discover -s tests
-          uv run --no-sync python -B -m unittest discover -s projects/chrono/tests
-          uv run --no-sync python -B -m unittest projects.hand.tests.test_environment projects.hand.tests.test_gallery projects.hand.playground.test_playground
+          uv run --no-sync python -B -m unittest discover -s projects/chrono_parallel_parking/tests
+          uv run --no-sync python -B -m unittest projects.dex5s_pen_spinning.tests.test_environment projects.dex5s_pen_spinning.tests.test_gallery projects.dex5s_pen_spinning.playground.test_playground
       - name: Verify native Chrono physics on Apple Silicon
         if: runner.os == 'macOS' && runner.arch == 'ARM64'
         run: |
           uv run --no-sync python -B -m src.prepare all
-          cd projects/chrono
+          cd projects/chrono_parallel_parking
           ../../.venv/bin/python -B workspace/run.py tests/test_chrono.py
       - name: Check policy execution
-        run: uv run --no-sync python -B -m unittest projects.hand.tests.test_judge
+        run: uv run --no-sync python -B -m unittest projects.dex5s_pen_spinning.tests.test_judge
       - name: Save tested distributions
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v7

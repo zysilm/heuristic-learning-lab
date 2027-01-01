@@ -83,7 +83,7 @@ def simulate(params):
     from workspace.arena import PLANT, World
 
     sys.path.append(str(HERE.parents[2]))
-    from projects.hand.evaluation.judge import generate, score
+    from projects.dex5s_pen_spinning.evaluation.judge import generate, score
 
     class ReplayWorld(World):
         """Keep 50 Hz display poses without changing the judge's 200 Hz observations."""

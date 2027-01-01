@@ -6,8 +6,8 @@ from pathlib import Path
 
 import numpy as np
 
-from projects.hand.visualization.gallery import catalog, describe, positions
-from projects.hand.workspace._observer import Observer
+from projects.dex5s_pen_spinning.visualization.gallery import catalog, describe, positions
+from projects.dex5s_pen_spinning.workspace._observer import Observer
 
 
 def spin(n, turns):
@@ -85,7 +85,7 @@ class GalleryTests(unittest.TestCase):
     def test_standalone_numeric_replay(self):
         from unittest.mock import patch
 
-        from projects.hand.visualization import render
+        from projects.dex5s_pen_spinning.visualization import render
 
         output = self.d / "standalone"
         (self.work / "policy.py").write_text('raise RuntimeError("untrusted")')

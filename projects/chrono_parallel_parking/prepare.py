@@ -22,7 +22,7 @@ def manager():
         if alt := shutil.which("micromamba"):
             return alt
         if sys.platform != "darwin" or platform.machine() != "arm64":
-            raise SystemExit("Install micromamba first and retry setup chrono.")
+            raise SystemExit("Install micromamba first and retry setup chrono_parallel_parking.")
         with tempfile.TemporaryDirectory() as d:
             archive = Path(d) / "tool.tar.bz2"
             subprocess.run(

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from projects.hand.evaluation import judge as j
+from projects.dex5s_pen_spinning.evaluation import judge as j
 
 
 class JudgeTests(unittest.TestCase):

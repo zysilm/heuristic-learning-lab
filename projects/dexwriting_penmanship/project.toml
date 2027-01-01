@@ -1,7 +1,7 @@
-id = "handwriting"
-name = "灵巧手写「新年好」"
-name_en = "Dexterous Handwriting · 新年好"
-template = "handwriting"
+id = "dexwriting_penmanship"
+name = "DexWriting 灵巧手书写"
+name_en = "DexWriting · Robotic Handwriting"
+template = "dexwriting_penmanship"
 artifact = "compact"
 language = "zh"
 copyable = true

@@ -12,14 +12,14 @@ dependencies = [
 
 # Each environment group names the reviewed project installers it needs.
 [tool.hl-lab.groups]
-dex5s = ["hand"]
-handwriting = ["handwriting"]
-chrono = ["chrono"]
+dex5s_pen_spinning = ["dex5s_pen_spinning"]
+dexwriting_penmanship = ["dexwriting_penmanship"]
+chrono_parallel_parking = ["chrono_parallel_parking"]
 
 [tool.hl-lab.group_descriptions]
-dex5s = "Dex5-S robotic hand simulation with MuJoCo"
-handwriting = "DexWriting tabletop handwriting with MuJoCo"
-chrono = "Vehicle dynamics and driving simulation with Project Chrono"
+dex5s_pen_spinning = "Dex5-S robotic hand simulation with MuJoCo"
+dexwriting_penmanship = "DexWriting tabletop handwriting with MuJoCo"
+chrono_parallel_parking = "Vehicle dynamics and driving simulation with Project Chrono"
 
 [build-system]
 requires = ["hatchling>=1.27,<2"]
@@ -34,12 +34,12 @@ Repository = "https://github.com/zysilm/heuristic-learning-lab"
 [tool.hatch.build]
 only-include = [
     "src", "schemas", ".agents/skills/create-project",
-    "projects/hand", "projects/handwriting", "projects/chrono",
+    "projects/dex5s_pen_spinning", "projects/dexwriting_penmanship", "projects/chrono_parallel_parking",
 ]
 exclude = [
     "**/__pycache__", "**/*.pyc", "**/.DS_Store", "**/.hl-preview",
-    "projects/chrono/workspace/chrono.ready", "projects/hand/workspace/plant",
-    "projects/handwriting/workspace/dex_hand/ur5e", "projects/handwriting/playground/*.ttf", "projects/*/tests", "**/test_*.py",
+    "projects/chrono_parallel_parking/workspace/chrono.ready", "projects/dex5s_pen_spinning/workspace/plant",
+    "projects/dexwriting_penmanship/workspace/dex_hand/ur5e", "projects/dexwriting_penmanship/playground/*.ttf", "projects/*/tests", "**/test_*.py",
     "src/ui", "src/dist",
 ]
 
