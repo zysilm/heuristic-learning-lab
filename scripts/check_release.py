@@ -57,7 +57,7 @@ def check(directory, wheel):
     assert "HL Lab" in run(app, "--version").stdout
     before = run(app, "--no-browser", ok=False)
     assert before.returncode and "hl setup" in before.stderr
-    run(app, "setup", "hand")
+    run(app, "setup", "dex5s")
     chrono = home / "projects/chrono"
     hand = home / "projects/hand"
     assert hand.is_dir() and not chrono.exists()
@@ -65,7 +65,7 @@ def check(directory, wheel):
     sentinel.parent.mkdir(exist_ok=True)
     sentinel.write_text("keep")
     for _ in range(2):
-        result = run(app, "setup", ok=False)
+        result = run(app, "setup", "default", ok=False)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
     assert sentinel.read_text() == "keep"

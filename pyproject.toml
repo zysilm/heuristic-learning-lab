@@ -10,9 +10,13 @@ dependencies = [
     "pillow>=10.1",
 ]
 
-# Only these reviewed installers run during an untargeted ./hl setup.
 [tool.hl-lab]
-auto_prepare = ["hand"]
+default = ["dex5s"]
+
+# Each environment group names the reviewed project installers it needs.
+[tool.hl-lab.groups]
+dex5s = ["hand"]
+chrono = ["chrono"]
 
 [build-system]
 requires = ["hatchling>=1.27,<2"]

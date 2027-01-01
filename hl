@@ -4,10 +4,7 @@ cd "$(dirname "$0")"
 export PYTHONDONTWRITEBYTECODE=1
 case "${1:-dashboard}" in
 setup)
-    uv sync --locked --no-install-project --python 3.12
-    npm ci --no-audit --no-fund
-    npm run build
-    if [ "${2:-}" != "--minimal" ]; then shift; .venv/bin/python -m src.prepare "$@"; fi
+    exec uv run --no-project --python 3.12 -m src.bootstrap "$@"
     ;;
 dashboard|--*)
     if [ "${1:-}" = dashboard ]; then shift; fi
@@ -18,5 +15,5 @@ dashboard|--*)
     exec .venv/bin/python -m src "$@" ;;
 judge) shift; exec .venv/bin/python -m projects.hand.evaluation.judge "$@" ;;
 index) exec .venv/bin/python -c 'from src.runtime import index;print(len(index()),"sessions")' ;;
-*) echo "usage: ./hl [setup [--minimal|PROJECT]|dashboard|judge|index]"; exit 1 ;;
+*) echo "usage: ./hl [setup [GROUP]|dashboard|judge|index]"; exit 1 ;;
 esac

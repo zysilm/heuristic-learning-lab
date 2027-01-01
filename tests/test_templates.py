@@ -18,7 +18,7 @@ class TemplateTest(unittest.TestCase):
             patch.multiple(runtime, PROJECTS=projects, DATA=base / "data")
         )
         self.enterContext(patch.multiple(prepare, PROJECTS=projects, ROOT=base))
-        (base / "pyproject.toml").write_text('[tool.hl-lab]\nauto_prepare = ["demo"]')
+        (base / "pyproject.toml").write_text('[tool.hl-lab]\ndefault = ["base"]\n[tool.hl-lab.groups]\nbase = ["demo"]')
         self.assertEqual(runtime.projects(), [])
         prepare.prepare()
         runtime.create(dict(id="demo", goal="Source"))
@@ -31,6 +31,36 @@ class TemplateTest(unittest.TestCase):
         (self.p / "visualization").mkdir()
         (self.p / "visualization/render.py").write_text("pass")
         (self.p / "secret").touch()
+
+    def test_groups(self):
+        with (prepare.ROOT / "pyproject.toml").open("a") as out:
+            out.write('\nshared = ["demo", "extra"]\n')
+        self.assertEqual(prepare.resolve_group("default"), ["demo"])
+        self.assertEqual(prepare.resolve_group("base"), ["demo"])
+        self.assertEqual(prepare.resolve_group("shared"), ["demo", "extra"])
+        self.assertEqual(prepare.resolve_group("all"), ["demo", "extra"])
+        with self.assertRaisesRegex(ValueError, "Unknown group"):
+            prepare.resolve_group("typo")
+
+    def test_optional_setup(self):
+        with (prepare.ROOT / "pyproject.toml").open("a") as out:
+            out.write('\nsecond = ["extra"]\n')
+        for name in ("extra", "custom"):
+            runtime.create(dict(id=name, goal="Test"))
+            (prepare.PROJECTS / name / "prepare.py").write_text(
+                'from pathlib import Path\nPath("ran").touch()'
+            )
+        prepare.prepare()
+        self.assertTrue((self.p / "workspace/model").exists())
+        self.assertFalse((prepare.PROJECTS / "extra/ran").exists())
+        (self.p / "workspace/model").unlink()
+        prepare.prepare("second")
+        self.assertFalse((self.p / "workspace/model").exists())
+        self.assertTrue((prepare.PROJECTS / "extra/ran").exists())
+        prepare.prepare("all")
+        self.assertTrue((self.p / "workspace/model").exists())
+        self.assertTrue((prepare.PROJECTS / "extra/ran").exists())
+        self.assertFalse((prepare.PROJECTS / "custom/ran").exists())
 
     def test_copy(self):
         for template in ("copy:demo", "demo"):

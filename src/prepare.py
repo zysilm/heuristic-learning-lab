@@ -28,19 +28,56 @@ def install_projects(project):
         print(f"Installed {source.name} at {dest}", flush=True)
 
 
-def prepare(project=None):
-    if project and not ID.fullmatch(project):
-        raise ValueError("Invalid project ID")
-    if INSTALLED:
-        install_projects(project)
+def setup_groups():
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    trusted = config.get("tool", {}).get("hl-lab", {}).get("auto_prepare", [])
+    settings = config["tool"]["hl-lab"]
+    groups = settings["groups"]
+    return {"default": settings["default"], **{g: [g] for g in groups}, "all": list(groups)}, groups
+
+
+def setup_arguments(parser):
+    choices, groups = setup_groups()
+    def label(project):
+        meta = ROOT / "projects" / project / "project.toml"
+        if not meta.is_file():
+            return project
+        return tomllib.loads(meta.read_text(encoding="utf-8")).get("name", project)
+
+    parser.formatter_class = argparse.RawDescriptionHelpFormatter
+    parser.description = "Environment groups\n" + "\n".join(
+        f"  {name:12} {', '.join(map(label, groups[name]) if name in groups else members)}"
+        for name, members in choices.items()
+    )
+    parser.add_argument("group", nargs="?", help="Choose a group to install, or omit to list groups")
+
+
+def resolve_group(name):
+    choices, groups = setup_groups()
+    if name in choices:
+        return list(dict.fromkeys(p for g in choices[name] for p in groups[g]))
+    if ID.fullmatch(name) and (PROJECTS / name / "project.toml").is_file():
+        return None  # Explicitly selected local project.
+    raise ValueError(f"Unknown group {name!r}. Choose from {', '.join(choices)}.")
+
+
+def prepare(group="default"):
+    selected = resolve_group(group)
+    project = group if selected is None else None
+    trusted = selected if selected is not None else resolve_group("all")
+    if INSTALLED:
+        if project or group in ("default", "all"):
+            install_projects(project)
+        else:
+            for name in trusted:
+                install_projects(name)
     if project:
         entries = [PROJECTS / project]
     else:
-        entries = sorted(
-            (path.parent for path in PROJECTS.glob("*/project.toml")),
-            key=lambda path: (path.name not in trusted, path.name),
+        entries = [PROJECTS / name for name in trusted if (PROJECTS / name).exists()]
+        # Keep legacy template copies supplied with their original assets.
+        entries.extend(
+            path.parent for path in PROJECTS.glob("*/project.toml")
+            if path.parent.name not in trusted and not (path.parent / "prepare.py").exists()
         )
     for p in entries:
         if p.is_symlink() or not p.is_dir():
@@ -82,11 +119,15 @@ def prepare(project=None):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("project", nargs="?")
+    setup_arguments(parser)
     args = parser.parse_args()
-    if args.project and not ID.fullmatch(args.project):
-        parser.error("Invalid project ID")
-    prepare(args.project)
+    if not args.group:
+        parser.print_help()
+        return
+    try:
+        prepare(args.group)
+    except ValueError as exc:
+        parser.error(str(exc))
 
 
 if __name__ == "__main__":

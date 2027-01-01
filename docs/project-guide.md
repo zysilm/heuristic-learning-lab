@@ -6,7 +6,9 @@
 
 ## 可选安装
 
-可用 `./hl setup --minimal` 跳过项目安装。之后运行 `./hl setup hand` 即可准备灵巧手模型。
+运行 `./hl setup` 查看环境组。选择 `default` 安装默认环境，`dex5s` 安装灵巧手，`chrono` 安装自动泊车，`all` 安装全部已登记的环境。例如 `./hl setup all`。
+
+在 `pyproject.toml` 的 `[tool.hl-lab.groups]` 下按环境列出安装脚本所属的项目 ID。共用同一安装脚本的环境只会执行一次该脚本。`tool.hl-lab.default` 列出默认组名，`all` 自动汇总全部组。
 
 Git 只保存可复用的项目和软件。data/ 下的会话、数据库、录屏和报告，以及本机 Codex 对话均不随仓库迁移。请单独备份需要保留的记录。
 
@@ -14,7 +16,7 @@ Git 只保存可复用的项目和软件。data/ 下的会话、数据库、录�
 
 网页自主创建与 Codex 协作创建共用 [create-project](../.agents/skills/create-project/SKILL.md)。网页创建在离线草稿目录进行。对话中可先只讨论方案，或明确要求自主完成。project.toml 可设 `artifact = "compact"`（默认）或 `artifact = "free"`。两种模式都把最终提交放在工作目录的 `freeze/nominal/`。优先遵循用户明示的格式约束。
 
-可信项目可以提供独立的 `prepare.py`。默认安装只运行仓库 `pyproject.toml` 中 `tool.hl-lab.auto_prepare` 明确列出的安装脚本。其他项目需审核后用 `./hl setup <项目 ID>` 显式运行安装入口。渲染脚本和安装脚本都以本机用户身份运行。
+可信项目可以提供独立的 `prepare.py`。按组安装只运行该组登记的安装脚本。其他项目需审核后用 `./hl setup <项目 ID>` 显式运行安装入口。渲染脚本和安装脚本都以本机用户身份运行。
 
 每轮结束时，平台将现有提交保存为该轮的 artifact.zip。目录为空时无快照。字节数按未压缩文件合计，不包含 __pycache__ 和 .DS_Store。链接和特殊文件会阻止保存。快照代表当时的工作区，可能沿用上轮文件或包含暂停时的未完成内容。比较按相对路径匹配上一个有快照的版本。旧轮次不追溯重建。
 

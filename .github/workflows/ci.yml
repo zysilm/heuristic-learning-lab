@@ -50,14 +50,14 @@ jobs:
       - name: Exercise sessions, snapshots and simulators
         run: |
           uv sync --locked --no-install-project
-          uv run --no-sync python -B -m src.prepare
+          uv run --no-sync python -B -m src.prepare default
           uv run --no-sync python -B -m unittest discover -s tests
           uv run --no-sync python -B -m unittest discover -s projects/chrono/tests
           uv run --no-sync python -B -m unittest projects.hand.tests.test_environment projects.hand.tests.test_gallery projects.hand.playground.test_playground
       - name: Verify native Chrono physics on Apple Silicon
         if: runner.os == 'macOS' && runner.arch == 'ARM64'
         run: |
-          uv run --no-sync python -B -m src.prepare chrono
+          uv run --no-sync python -B -m src.prepare all
           cd projects/chrono
           ../../.venv/bin/python -B workspace/run.py tests/test_chrono.py
       - name: Check policy execution

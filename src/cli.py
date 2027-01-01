@@ -8,6 +8,7 @@ import sys
 import tomllib
 
 from . import runtime
+from .prepare import prepare, setup_arguments
 
 
 def main():
@@ -29,15 +30,16 @@ def main():
     setup = parser.add_subparsers(dest="command").add_parser(
         "setup", help="Prepare built-in projects"
     )
-    setup.add_argument("project", nargs="?", help="Prepare just this project")
+    setup_arguments(setup)
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("Choose a port from 0 to 65535.")
     try:
         if args.command == "setup":
-            from .prepare import prepare
-
-            prepare(args.project)
+            if not args.group:
+                setup.print_help()
+                return
+            prepare(args.group)
             print(f"Projects: {runtime.PROJECTS}")
             for tool, purpose in (("codex", "research"), ("ffmpeg", "video replay")):
                 if not shutil.which(tool):
@@ -46,7 +48,7 @@ def main():
             return
         if runtime.INSTALLED and not runtime.projects():
             parser.error(
-                "Run 'hl setup' first, or 'hl setup chrono' for parking only."
+                "Run 'hl setup' to list environment groups."
             )
         from .server import serve
 
