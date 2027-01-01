@@ -18,9 +18,15 @@ Set a goal, let an AI agent experiment in simulation, and test each round’s co
 
 HL Lab is a local platform for running AI experiments. You set the goal. An agent writes a controller, runs simulations and uses the results to revise its code in a dedicated workspace. HL Lab records the work and saves each round’s submission so you can replay trials, compare controllers and continue an experiment where it left off.
 
-The repository comes with two experiments you can try in your browser. Make a robot hand **spin a pen** or see how far from a parking spot a car can start and still **parallel park**. Every round includes a replay, a research log and a controller you can run without writing code or signing in to Codex.
+Try both included experiments in your browser. Each round comes with a replay, a research log and a controller you can run without writing code or signing in to Codex.
 
-<p align="center"><img src=".github/readme/dashboard-en.png" width="920" alt="Round 3 of the built-in pen-spinning experiment, with the replay and results side by side"></p>
+**Dex5-S Pen Spinning · Round 3** — The hand catches a random drop and keeps the pen spinning for 60 seconds. Both demos use accelerated Playground footage.
+
+<p align="center"><img src=".github/readme/pen-spinning.webp" width="920" alt="A Playground user clicks Randomize and Run drop, then zooms in and rotates the view as the hand catches and spins the pen"></p>
+
+**Chrono Parallel Parking · Round 2** — Watch the same controller park from two random starts, then from two angles outside the standard test range. At −68° the nose points toward the car ahead. At +62° the tail points toward the car behind.
+
+<p align="center"><img src=".github/readme/parallel-parking.webp" width="920" alt="Four parking trials in Playground showing how to randomize the start, drag the blue car and change its heading, with live steering, throttle and brake indicators"></p>
 
 ## Quick start
 
