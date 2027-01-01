@@ -20,7 +20,7 @@ Set a goal, let an AI agent experiment in simulation, and test each round’s co
 
 HL Lab is a local platform for running AI experiments. You set the goal. An agent writes a controller, runs simulations and uses the results to revise its code in a dedicated workspace. HL Lab records the work and saves each controller version so you can replay trials, compare controllers and continue an experiment where it left off.
 
-Try both included experiments in your browser. You can run the controllers, watch replays and read the research logs without writing code or signing in to Codex.
+Try all three included experiments in your browser. You can run the controllers, watch replays and read the research logs without writing code or signing in to Codex.
 
 **Dex5-S Pen Spinning** — The Dex5-S catches a pen dropped from 474 mm and keeps it spinning for 60 seconds.
 
@@ -53,7 +53,7 @@ Run one command from the table. Start with the first row to try pen spinning. Yo
 | --- | --- |
 | `./hl setup dex5s_pen_spinning` | Pen spinning · MuJoCo, the Dex5-S hand and 3 saved controllers |
 | `./hl setup chrono_parallel_parking` | Parallel parking · Chrono vehicle simulation, the 3D viewer and 2 saved controllers |
-| `./hl setup panda_allegro_handwriting` | [Panda + Allegro handwriting](projects/panda_allegro_handwriting/) · Experimental MuJoCo environment with no included session |
+| `./hl setup panda_allegro_handwriting` | [Panda + Allegro handwriting](projects/panda_allegro_handwriting/) · MuJoCo and 1 saved controller |
 | `./hl setup all` | All environments above |
 
 [Chrono](projects/chrono_parallel_parking/README.md#setup) needs several GB of disk space. On platforms other than Apple Silicon Macs, install micromamba first.
@@ -88,6 +88,8 @@ Open the included [Chrono Parallel Parking](projects/chrono_parallel_parking/REA
 ![Parking with the round selector, starting pose and Run parking trial button highlighted beside a replay of the blue car reversing](docs/img/parking-en.png)
 
 </details>
+
+Open **Writing Astra Max** under **Panda + Allegro** to watch the hand pick up a pen and write 新年好. In Playground, try your own text or move the pen. The session includes the 12 traces linked from the reports. Other temporary joint traces were omitted to keep the download small.
 
 - **Overview → Saved submission → Download ZIP** downloads the selected round’s controller.
 - **Activity** shows the commands and results from each round. **Files & code** opens the scripts and reports Codex wrote.

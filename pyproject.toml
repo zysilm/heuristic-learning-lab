@@ -39,6 +39,7 @@ only-include = [
     # Only the reviewed public sessions. Never publish other local exports.
     "sessions/dex5s_pen_spinning/20270101-015726-7f2628.zip",
     "sessions/chrono_parallel_parking/20270101-030714-487edc.zip",
+    "sessions/panda_allegro_handwriting/20270101-165415-517bb5.zip",
 ]
 exclude = [
     "**/__pycache__", "**/*.pyc", "**/.DS_Store", "**/.hl-preview",

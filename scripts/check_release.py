@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -153,8 +155,14 @@ def check(directory, wheel):
             assert b"app.js" in get("")
             assert get("app.js") and get("app.css")
             sessions = json.loads(get("api/sessions"))
-            assert len(sessions) == 2
-            assert {s["project"]: len(s["turns"]) for s in sessions} == {hand.name: 3, chrono.name: 2}
+            assert len(sessions) == 3
+            with closing(sqlite3.connect(home / "data/hl_lab.db")) as db:
+                indexed = db.execute("SELECT id, project, status, record FROM sessions").fetchall()
+            assert len(indexed) == 3
+            assert {(i, p, status, json.loads(record)["name"]) for i, p, status, record in indexed} == {
+                (s["id"], s["project"], s["status"], s["name"]) for s in sessions
+            }
+            assert {s["project"]: len(s["turns"]) for s in sessions} == {hand.name: 3, chrono.name: 2, writing.name: 1}
             for session in sessions:
                 root = home / "data/sessions" / session["project"] / session["id"]
                 for i in range(1, len(session["turns"]) + 1):
@@ -206,6 +214,7 @@ if __name__ == "__main__":
         assert {f for f in files if f.startswith("hl_lab/bundle/sessions/") and not f.endswith("/")} == {
             "hl_lab/bundle/sessions/dex5s_pen_spinning/20270101-015726-7f2628.zip",
             "hl_lab/bundle/sessions/chrono_parallel_parking/20270101-030714-487edc.zip",
+            "hl_lab/bundle/sessions/panda_allegro_handwriting/20270101-165415-517bb5.zip",
         }
         writing = "hl_lab/bundle/projects/panda_allegro_handwriting/"
         assert writing + "workspace/target.png" in files

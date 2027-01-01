@@ -1,6 +1,6 @@
 # HL Lab
 
-Heuristic Learning Lab is a local workspace for AI experiments in simulation. Replay a Dex5-S hand spinning a pen, try parallel parking in Project Chrono, and compare the controllers that each round produced. The package includes both experiments, their videos and five saved policies.
+Heuristic Learning Lab is a local workspace for AI experiments in simulation. Replay a Dex5-S hand spinning a pen, try parallel parking in Project Chrono, and compare the controllers that each round produced. The package includes three experiments, their videos and six saved policies.
 
 ## Install
 
@@ -17,7 +17,7 @@ The dashboard opens in your browser. Run `hl` again to return. Your projects and
 ## Add environments
 
 - `hl setup chrono_parallel_parking` installs the vehicle simulator, viewer and two rounds of parking research. Allow several GB of disk space. Install micromamba first on platforms other than Apple Silicon Macs.
-- `hl setup panda_allegro_handwriting` installs the experimental MuJoCo handwriting task without a prebuilt controller.
+- `hl setup panda_allegro_handwriting` installs the Panda + Allegro handwriting task with a saved controller that picks up a pen and writes 新年好.
 - `hl setup all` prepares all three environments.
 
 Setup downloads additional simulator assets. Linux and Windows support is experimental. Review projects and policies before running them with your local permissions.

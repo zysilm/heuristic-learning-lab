@@ -20,7 +20,7 @@
 
 HL Lab 是一个在本机运行的实验平台。你给出目标，AI 在独立工作区里编写策略、运行仿真，再根据结果修改代码。HL Lab 记录实验过程，保存每个提交的策略版本，让你随时回看、比较，或从已有成果继续研究。
 
-仓库自带两组可以直接试玩的实验。无需写代码或登录 Codex，就能运行策略、观看回放、查看研究记录。
+仓库自带三组可以直接试玩的实验。无需写代码或登录 Codex，就能运行策略、观看回放、查看研究记录。
 
 **灵巧手转笔**　笔从 474 毫米高处落下，Dex5-S 接住笔后持续转动，直到 60 秒试验结束。
 
@@ -53,7 +53,7 @@ cd heuristic-learning-lab
 | --- | --- |
 | `./hl setup dex5s_pen_spinning` | 灵巧手转笔 · MuJoCo、Dex5-S 模型和 3 个策略版本 |
 | `./hl setup chrono_parallel_parking` | 自动侧方停车 · Chrono 车辆仿真、3D 查看器和 2 个策略版本 |
-| `./hl setup panda_allegro_handwriting` | [Panda + Allegro 桌面拾笔与书写](projects/panda_allegro_handwriting/) · 实验性 MuJoCo 环境，无内置会话 |
+| `./hl setup panda_allegro_handwriting` | [Panda + Allegro 桌面拾笔与书写](projects/panda_allegro_handwriting/) · MuJoCo 环境和 1 版策略 |
 | `./hl setup all` | 一次安装以上全部环境 |
 
 [Chrono](projects/chrono_parallel_parking/README.md#setup) 需要几 GB 磁盘空间。除 Apple 芯片的 Mac 外，其他平台需先安装 micromamba。
@@ -88,6 +88,8 @@ cd heuristic-learning-lab
 ![停车试验台标出了轮次、起始位置和 Run parking trial 按钮，右侧是蓝车倒入车位的回放](docs/img/parking-zh.png)
 
 </details>
+
+在 **Panda + Allegro** 中打开 **Writing Astra Max**，观看机械手拾笔写下「新年好」。在交互试验台中可以输入其他文字，也可以移动笔的位置。为减小下载体积，会话只保留报告引用的 12 条关节轨迹。
 
 - 在 **会话概览 → 已保存成果** 中选择轮次，点击 **下载 ZIP**，即可拿到该轮的控制程序。
 - 在 **研究活动** 中查看每轮执行的命令和结果，或打开 **文件与代码** 阅读 Codex 写的实验脚本和报告。
