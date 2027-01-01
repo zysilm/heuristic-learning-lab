@@ -10,6 +10,11 @@ from . import inspector, media, playgrounds
 from . import runtime as lab
 
 
+class DashboardServer(ThreadingHTTPServer):
+    # Windows permits two live listeners to bind the same port with SO_REUSEADDR.
+    allow_reuse_address = os.name != "nt"
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, obj, code=200, mime=None):
         html = isinstance(obj, bytes)
@@ -306,7 +311,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(port=8765, *, browser=False):
-    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+    with DashboardServer(("127.0.0.1", port), Handler) as server:
         lab.recover()
         lab.index()
         url = f"http://127.0.0.1:{server.server_port}/"
