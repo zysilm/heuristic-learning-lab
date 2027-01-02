@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 import zipfile
 from dataclasses import dataclass, field
 from email.parser import BytesParser
@@ -102,7 +103,7 @@ def _copy(src, dest, manifest=None):
         raise ValueError("Incomplete initial workspace snapshot")
 
 
-def _unpack(archive, dest):
+def _unpack(archive, dest, unlimited_file=None):
     if (
         archive.resolve() != archive
         or not archive.is_file()
@@ -116,7 +117,9 @@ def _unpack(archive, dest):
                 raise ValueError("Invalid file count")
             for item in z.filelist:
                 parts = item.filename.split("/")
-                size += item.file_size
+                # Only a named, uncompressed round file can exceed the extraction budget.
+                if item.filename != unlimited_file or item.compress_type != zipfile.ZIP_STORED:
+                    size += item.file_size
                 if (
                     size > _LIMIT
                     or len(parts) > 64
@@ -186,7 +189,12 @@ def launch(sid, turn):
         _copy(session / "initial/workspace", view.cwd / "workspace", files)
         dest = view.cwd / "submission"
         dest.mkdir()
-        _unpack(runtime.turn_dir(session, int(turn)) / "artifact.zip", dest)
+        config = tomllib.loads((entry.parent / "project.toml").read_text(encoding="utf-8"))
+        _unpack(
+            runtime.turn_dir(session, int(turn)) / "artifact.zip",
+            dest,
+            config.get("playground_unlimited_file"),
+        )
     except Exception:
         view.temp.cleanup()
         raise

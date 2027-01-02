@@ -19,6 +19,7 @@ def validate(name, size, count):
 def inventory(root):
     digest = hashlib.sha256()
     size = 0
+    metadata = 0
     count = 0
     for path in sorted(root.rglob("*")):
         name = path.relative_to(root).as_posix()
@@ -34,7 +35,9 @@ def inventory(root):
             raise ValueError("Linked submission")
         size += path.stat().st_size
         count += 1
-        validate(name, size, count)
+        if name != "model.safetensors":
+            metadata += path.stat().st_size
+        validate(name, metadata, count)
         digest.update(name.encode() + b"\x00")
         with path.open("rb") as f:
             digest.update(hashlib.file_digest(f, "sha256").digest())
@@ -56,7 +59,11 @@ def load(work, artifact, dest):
                 ):
                     raise ValueError("Invalid artifact entry")
                 seen.add(name)
-                size += entry.file_size
+                if (
+                    name != "model.safetensors"
+                    or entry.compress_type != zipfile.ZIP_STORED
+                ):
+                    size += entry.file_size
                 validate(name, size, len(seen))
                 z.extract(entry, dest)
     else:

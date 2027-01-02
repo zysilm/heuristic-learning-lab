@@ -96,8 +96,11 @@ def validate(root):
         p.is_symlink() or not p.is_file() for p in entries
     ):
         raise ValueError("Expected only the seven checkpoint files in TASK.md")
-    if sum(p.stat().st_size for p in entries) > 512 << 20:
-        raise ValueError("Checkpoint exceeds 512 MiB")
+    if (
+        sum(p.stat().st_size for p in entries if p.name != "model.safetensors")
+        > 512 << 20
+    ):
+        raise ValueError("Checkpoint metadata exceeds 512 MiB")
 
     data = read_json(root / "config.json")
     cls = CONFIGS.get(data.get("model_type"))

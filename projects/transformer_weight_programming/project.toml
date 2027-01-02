@@ -7,3 +7,4 @@ copyable = false
 visualization = "required"
 playground = "required"
 required_files = ["benchmark.ready", "train.txt.gz", "protocol.json"]
+playground_unlimited_file = "model.safetensors"

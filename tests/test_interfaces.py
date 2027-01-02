@@ -97,6 +97,22 @@ class Interfaces(unittest.TestCase):
                 with zipfile.ZipFile(turn / "artifact.zip", "w") as z:
                     z.writestr("dir/input", sid + str(n))
 
+    def test_playground_file_exemption(self):
+        self.fixture()
+        config = self.entry.parent / "project.toml"
+        with patch.object(playgrounds, "_LIMIT", 1):
+            with self.assertRaises(ValueError):
+                playgrounds.launch("a", "1")
+            with config.open("a") as out:
+                out.write('\nplayground_unlimited_file = "dir/input"\n')
+            playgrounds.close(playgrounds.launch("a", "1")["token"])
+            archive = lab.turn_dir(lab.folder("a"), 1) / "artifact.zip"
+            for name, mode in (("other", zipfile.ZIP_STORED), ("dir/input", zipfile.ZIP_DEFLATED)):
+                with zipfile.ZipFile(archive, "w", compression=mode) as z:
+                    z.writestr(name, "large")
+                with self.assertRaises(ValueError):
+                    playgrounds.launch("a", "1")
+
     def test_isolated_rounds(self):
         self.fixture()
         self.assertEqual(playgrounds.choices("a"), ["2", "1"])

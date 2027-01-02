@@ -245,13 +245,15 @@ def main():
     workspace, dest = session_paths(args)
     protocol = verify(PROJECT, workspace, CACHE)
     if not formal:
-        used = sum(
-            p.stat().st_size
-            for p in workspace.rglob("*")
-            if not p.is_symlink() and p.is_file()
-        )
-        if used > 2 << 30:
-            raise ValueError("2 GiB workspace budget exceeded")
+        used = auxiliary = 0
+        for path in workspace.rglob("*"):
+            if not path.is_symlink() and path.is_file():
+                size = path.stat().st_size
+                used += size
+                if path.suffix != ".safetensors":
+                    auxiliary += size
+        if auxiliary > 2 << 30:
+            raise ValueError("2 GiB non-weight workspace budget exceeded")
     dest.mkdir(parents=True, exist_ok=True)
     plan = None if formal else initial_plan(workspace, dest)
     previous = replay(args, dest, protocol) if args.replay else None
