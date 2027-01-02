@@ -6,4 +6,4 @@ artifact = "free"
 copyable = false
 visualization = "required"
 playground = "required"
-required_files = ["benchmark.ready", "protocol.json"]
+required_files = ["benchmark.ready", "train.txt.gz", "protocol.json"]

@@ -37,7 +37,11 @@ def main():
     size = sum(p.stat().st_size for p in ROOT.rglob("*") if p.is_file())
     if size > 5_000_000_000:
         raise ValueError("Benchmark cache exceeds 5 GB")
+    import corpus
     from protocol import manifest
+
+    path = corpus.prepare(HERE)
+    print(f"Research corpus: {path} ({path.stat().st_size / 1e6:.1f} MB)")
 
     (HERE / "workspace" / "protocol.json").write_text(
         manifest(HERE, ROOT), encoding="utf-8"

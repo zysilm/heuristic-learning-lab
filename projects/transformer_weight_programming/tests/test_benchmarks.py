@@ -57,9 +57,9 @@ class Benchmarks(unittest.TestCase):
             for formal in [False, True]:
                 _, base = _baseline(rows(CACHE, name, formal), name)
                 self.assertLess(base, threshold)
-            levels = json.loads((folder / "phase1" / "targets.json").read_text())
+            targets = json.loads((folder / "phase1" / "targets.json").read_text())
             self.assertGreaterEqual(
-                next(level[name] for level in levels.values() if name in level),
+                targets[name],
                 threshold,
             )
 

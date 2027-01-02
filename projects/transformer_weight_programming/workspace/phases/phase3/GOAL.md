@@ -2,14 +2,22 @@
 
 Maintain intermediate information across distractions, changes in conditions and multiple turns. Produce runnable code.
 
-Start from the accepted submission for the previous phase. Complete these levels in order using TASK.md.
+Read TASK.md and RULES.md. Consider the full capability set together. Choose your own research order and check transfer on unfamiliar examples. Preserve the strongest prior checkpoint while testing larger changes.
 
-- [Level 1](level01.md)
-- [Level 2](level02.md)
-- [Level 3](level03.md)
-- [Level 4](level04.md)
-- [Level 5](level05.md)
-- [Level 6](level06.md)
-- [Level 7](level07.md)
+## Minimum scores for one checkpoint
 
-The integrated check requires at least 70.0% across tasks combining distractors and corrections across turns. Run `python3 evaluate.py --phase 3 --all`. Once it passes, freeze, verify and stop.
+- blimp ≥ 75.0%
+- climp ≥ 75.0%
+- babi ≥ 90.0%
+- ruler ≥ 80.0%
+- composition ≥ 75.0%
+- counterfactual ≥ 75.0%
+- mmlu_redux ≥ 64.4%
+- math500 ≥ 73.0%
+- humaneval_plus ≥ 30.0%
+- ifeval ≥ 68.2%
+- multi_if ≥ 44.7%
+- bfcl ≥ 52.2%
+- integrated ≥ 70.0%
+
+The ruler probe uses approximately 8K characters. Retain all earlier lengths, task variants and regression requirements. The integrated check requires at least 70.0% across tasks combining distractors and corrections across turns. Run `python3 evaluate.py --phase 3 --all`. Once it passes, freeze, verify and stop.

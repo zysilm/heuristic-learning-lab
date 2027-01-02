@@ -5,22 +5,19 @@ import json
 import re
 from pathlib import Path
 
-
-def _digest(path: Path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+from corpus import digest as _digest
 
 
 def manifest(project: Path, cache: Path):
     paths = [
         project / name
-        for name in ("GOAL.md", "evaluate.py", "protocol.py", "prepare.py")
+        for name in ("corpus.py", "GOAL.md", "evaluate.py", "protocol.py", "prepare.py")
     ]
     for directory in ("benchmarks", "evaluator", "workspace"):
         paths.extend(
             p
             for p in (project / directory).rglob("*")
-            if p.suffix in {".py", ".md", ".json"} and p.name != "protocol.json"
+            if p.suffix in {".py", ".md", ".json", ".gz"} and p.name != "protocol.json"
         )
     files = {str(p.relative_to(project)): _digest(p) for p in paths}
     data = {
@@ -30,10 +27,10 @@ def manifest(project: Path, cache: Path):
     }
     if not data:
         raise ValueError("Missing benchmark cache. Run setup first.")
-    # Only the version fingerprint enters the workspace, never evaluation data.
+    # Only approved materials and the fingerprint enter the workspace.
     packed = json.dumps([files, data], sort_keys=True).encode()
     return (
-        json.dumps({"version": 3, "sha256": hashlib.sha256(packed).hexdigest()}) + "\n"
+        json.dumps({"version": 4, "sha256": hashlib.sha256(packed).hexdigest()}) + "\n"
     )
 
 
@@ -46,7 +43,7 @@ def verify(project: Path, work: Path, cache: Path) -> str:
             "For a new experiment run setup and start a fresh session."
         )
     for source in (project / "workspace").rglob("*"):
-        if source.suffix not in {".py", ".md", ".json"}:
+        if source.suffix not in {".py", ".md", ".json", ".gz"}:
             continue
         copy = work / source.relative_to(project / "workspace")
         if copy.is_symlink() or not copy.is_file() or _digest(source) != _digest(copy):

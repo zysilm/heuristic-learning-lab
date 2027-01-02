@@ -13,7 +13,6 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--preflight", action="store_true")
     mode.add_argument("--benchmark")
-    mode.add_argument("--level", type=int, choices=range(1, 8))
     mode.add_argument("--all", "--regression", action="store_true")
     args = parser.parse_args()
     work = Path(__file__).resolve().parent
@@ -37,8 +36,6 @@ def main():
         cmd.extend(["--limit", str(args.limit)])
     if args.preflight:
         cmd.append("--preflight")
-    elif args.level:
-        cmd.extend(["--level", str(args.level)])
     elif args.all:
         cmd.append("--all")
     else:

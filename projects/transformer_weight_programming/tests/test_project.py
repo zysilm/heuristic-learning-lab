@@ -19,20 +19,18 @@ PROJECT = Path(__file__).resolve().parents[1]
 
 
 class Contract(unittest.TestCase):
-    def test_levels(self):
-        for p in range(1, 6):
-            levels = range(1, 7 if p == 1 else 8)
-            for k in levels:
-                folder = Path(f"workspace/phases/phase{p}")
-                self.assertTrue((folder / f"level0{k}.md").is_file())
-                self.assertTrue(
-                    all(targets(p, None)[n] >= v for n, v in targets(p, k).items())
-                )
-        self.assertNotIn("bfcl", targets(1, None))
-        self.assertIn("ruler-4k", targets(5, None))
-        self.assertIn("ruler-32k", targets(5, None))
-        with self.assertRaises(ValueError):
-            targets(1, 7)
+    def test_cumulative_targets(self):
+        previous = {}
+        for phase in range(1, 6):
+            current = targets(phase)
+            self.assertTrue(all(current[k] >= v for k, v in previous.items()))
+            previous = current
+        self.assertNotIn("bfcl", targets(1))
+        self.assertIn("bfcl", targets(2))
+        self.assertEqual(
+            {k for k in previous if k.startswith("ruler-")},
+            {"ruler-4k", "ruler-8k", "ruler-16k", "ruler-32k"},
+        )
 
     def test_multiturn(self):
         self.assertEqual(len(list(probes("integrated", 1))), 100)
@@ -45,7 +43,7 @@ class Contract(unittest.TestCase):
         with TemporaryDirectory() as work:
             checkpoint(work)
             with worker(Path(work)) as (call, stats):
-                for name in list(targets(5, None)) + ["bbh"]:
+                for name in list(targets(5)) + ["bbh"]:
                     with self.subTest(name=name):
                         kind, _, length = name.partition("-")
                         item = run(
@@ -71,9 +69,9 @@ class Contract(unittest.TestCase):
     def test_closure(self):
         for suite in ("composition", "counterfactual", "integrated"):
             for phase in range(1, 6):
-                self.assertIn(f"{suite}-p{phase}", targets(5, None))
-        self.assertIn("integrated-p1", targets(2, 1))
-        self.assertNotIn("integrated-p2", targets(2, 1))
+                self.assertIn(f"{suite}-p{phase}", targets(5))
+        self.assertIn("integrated-p1", targets(2))
+        self.assertIn("integrated-p2", targets(2))
 
     def test_shared_distribution_and_counts(self):
         with TemporaryDirectory() as work:
@@ -110,7 +108,7 @@ class Contract(unittest.TestCase):
                 replay(args, dest.parent, "v2")
 
     def test_work_launcher_rejects_operator_flags(self):
-        for option in ("--artifact", "--art", "--replay", "--work"):
+        for option in ("--artifact", "--art", "--replay", "--work", "--level"):
             check = subprocess.run(
                 [
                     sys.executable,
@@ -127,11 +125,11 @@ class Contract(unittest.TestCase):
             self.assertEqual(check.returncode, 2)
             self.assertIn("unrecognized arguments", check.stderr)
 
-    def test_attention_contribution_per_level(self):
-        results = {
-            k: {"attention_changed": int(k in ("climp", "blimp"))}
-            for k in targets(1, 2)
-        }
-        self.assertEqual(missing_effect(1, 2, results), ["phase1/2"])
-        results["babi"]["attention_changed"] = 1
-        self.assertFalse(missing_effect(1, 2, results))
+    def test_joint_attention_checks(self):
+        results = {k: {"attention_changed": 1} for k in targets(5)}
+        results["babi"]["attention_changed"] = 0
+        self.assertFalse(missing_effect(5, results))
+        results["ruler-4k"]["attention_changed"] = 0
+        self.assertEqual(missing_effect(5, results), ["babi/ruler-4k"])
+        results["integrated-p2"]["attention_changed"] = 0
+        self.assertIn("integrated-p2", missing_effect(5, results))

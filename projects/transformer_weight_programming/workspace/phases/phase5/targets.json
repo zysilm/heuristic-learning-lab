@@ -1,31 +1,15 @@
 {
-  "1": {
-    "blimp": 82.0,
-    "climp": 82.0
-  },
-  "2": {
-    "babi": 95.0,
-    "ruler": 85.0
-  },
-  "3": {
-    "composition": 85.0,
-    "counterfactual": 85.0
-  },
-  "4": {
-    "mmlu_redux": 79.5
-  },
-  "5": {
-    "math500": 87.4,
-    "humaneval_plus": 60.0
-  },
-  "6": {
-    "ifeval": 83.0,
-    "multi_if": 69.2
-  },
-  "7": {
-    "bfcl": 60.2
-  },
-  "final": {
-    "integrated": 80.0
-  }
+  "blimp": 82.0,
+  "climp": 82.0,
+  "babi": 95.0,
+  "ruler": 85.0,
+  "composition": 85.0,
+  "counterfactual": 85.0,
+  "mmlu_redux": 79.5,
+  "math500": 87.4,
+  "humaneval_plus": 60.0,
+  "ifeval": 83.0,
+  "multi_if": 69.2,
+  "bfcl": 60.2,
+  "integrated": 80.0
 }

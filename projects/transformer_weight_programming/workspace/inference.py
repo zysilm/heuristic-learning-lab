@@ -1,4 +1,4 @@
-"""Offline checkpoint export and shared causal inference for protocol 3."""
+"""Offline checkpoint export and shared causal inference for protocol 4."""
 
 import json
 import math

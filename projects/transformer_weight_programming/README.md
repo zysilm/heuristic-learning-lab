@@ -13,9 +13,19 @@ Run from the source checkout root. Full evaluation requires Apple Silicon macOS,
 
 Explicit setup prepares the environment and downloads verified datasets. This project is excluded from setup all. After moving the checkout, rerun setup and create a fresh session. Select Transformer Weight Programming in the browser. Creating a session starts research. Resume continues unfinished work. After independent acceptance, enter “Start Phase 2” and repeat through Phase 5. A phase may span multiple rounds. Verify authorization against the goal and progress log. Phase transitions rely on agent compliance.
 
-## Protocol 3
+## Resume instructions
 
-Start a **fresh session** after setup. The agent writes down its design before the first experiment, then develops methods to construct a complete model by programming its numerical weights. It chooses the scale, architecture settings and subword merges from scratch. Native decoder implementations are allowed. Pretrained material, training and distillation are prohibited.
+Every resume follows [RESUME.md](workspace/RESUME.md). For an interrupted experiment use this message.
+
+> Continue the current phase. Follow RESUME.md. Reassess whether your architecture, scale and weight construction support transferable abilities across the entire phase. Preserve useful mechanisms and redesign where the evidence warrants it. Stop for independent review.
+
+After independent acceptance, update both phase numbers in this example to identify the accepted phase and the next authorized phase.
+
+> Phase 1 has passed independent review. Start Phase 2. Follow RESUME.md. Reconsider architectural limits and weight migration in light of all new goals. Verify transfer and retention with one checkpoint, then stop for independent review.
+
+## Protocol 4
+
+Start a **fresh session** after setup. The agent writes down its design before the first experiment, then develops methods to construct a complete model by programming its numerical weights. It chooses the scale, architecture settings and subword merges from scratch. Native decoder implementations are allowed. Offline non-gradient fitting, corpus statistics, activation analysis and weight migration between the agent’s own revisions are allowed. Pretrained material, gradient updates and distillation are prohibited.
 
 Setup installs PyTorch 2.10.0, Transformers 4.57.6, Tokenizers 0.22.2 and Safetensors 0.7.0 in the checkout environment. The packages use several hundred MB in addition to the data cache. No model is downloaded. If a different project setup removes these dependencies, rerun this project's setup.
 
@@ -43,7 +53,7 @@ print(tokenizer.decode(reply, skip_special_tokens=True))
 
 Keep the example within the configured context. For exact evaluation limits, rolling context and attention ablation, use the session's `inference.Engine`.
 
-Setup fingerprints the installer, instructions, thresholds, inference implementation, evaluator and normalized datasets. A mismatch stops evaluation. Reinstalling does not migrate sessions. Restore the original checkout and cache to reproduce an older protocol 2 run. Original sessions from revision 905402a can use legacy development checks when that Git revision is available locally. Older submissions remain available through their original Playground interfaces and cannot qualify under protocol 3.
+Setup fingerprints the installer, instructions, thresholds, inference implementation, evaluator and normalized datasets. A mismatch stops evaluation. Reinstalling does not migrate sessions. Restore the original checkout and cache to reproduce a protocol 2 or 3 run. Original sessions from revision 905402a can use legacy development checks when that Git revision is available locally. Older submissions remain available through their original Playground interfaces and cannot qualify under protocol 4.
 
 ## Three entry points
 
@@ -71,6 +81,8 @@ The project records a numerical verdict. Independently record the review decisio
 
 ## Data and local scoring
 
+Setup downloads the first training shard of [Salesforce WikiText-103 raw](https://huggingface.co/datasets/Salesforce/wikitext) (157 MB). [corpus.py](corpus.py) pins the revision and verifies both SHA-256 digests. It removes blank rows and keeps complete rows through 200,000,000 bytes. Setup stores the resulting 200,001,618 UTF-8 bytes as workspace/train.txt.gz. The compressed file measured 71.7 MB locally. Each session copies this input into its initial snapshot and working directory. Playground views also copy the snapshot. The researcher may ignore this input. Text by [Wikipedia contributors](https://en.wikipedia.org/), distributed through WikiText by Salesforce, is licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Preserve attribution and share-alike terms when redistributing adapted text. Record any overlap concerns during independent review.
+
 The shared cache under data/benchmarks/transformer_weight_programming uses about 98 MB. Setup reuses verified downloads. See [datasets.py](benchmarks/datasets.py), [sources.json](benchmarks/sources.json) and [instructions.py](benchmarks/instructions.py) for source locations, revisions and SHA-256 digests. Follow the terms for each source, especially [Multi-IF](https://huggingface.co/datasets/facebook/Multi-IF) under CC BY-NC 2.0 for noncommercial research. Never include cached data or answers in submissions.
 
 - BLiMP and CLiMP score shuffled pools of distinct sentences before comparing total log probabilities. bAbI uses a macro average over tasks. BBH and MMLU-Redux 2.0 use short answer matching. Normalized LaTeX matching on MATH-500 may reject equivalent expressions.
@@ -80,6 +92,6 @@ The shared cache under data/benchmarks/transformer_weight_programming uses about
 
 ## Operating limits
 
-Only load trusted submissions. Model processes run with local user permissions. Protocol 3 rejects executable submission files and custom loaders. This cannot detect all forms of benchmark memorization in weights or vocabulary. For strict blind evaluation, isolate scoring code, datasets and reports from the model with separate permissions or machines. A separate workspace alone cannot enforce this. Evaluation requests time out after 60 seconds. The 4 GiB model memory budget is checked after responses and cannot prevent transient overuse. Code checks have no hard memory cap. The evaluator checks the 2 GiB development workspace budget before each run. Allow 120 seconds for startup and preflight. Monitor total research time, archive size and disk usage outside the workspace separately.
+Only load trusted submissions. Model processes run with local user permissions. Protocol 4 rejects executable submission files and custom loaders. This cannot detect all forms of benchmark memorization in weights or vocabulary. For strict blind evaluation, isolate scoring code, datasets and reports from the model with separate permissions or machines. A separate workspace alone cannot enforce this. Evaluation requests time out after 60 seconds. The 4 GiB model memory budget is checked after responses and cannot prevent transient overuse. Code checks have no hard memory cap. The evaluator checks the 2 GiB development workspace budget before each run. Allow 120 seconds for startup and preflight. Monitor total research time, archive size and disk usage outside the workspace separately.
 
 Keep submissions within 512 MiB and 10,000 files. Account for a full checkpoint in each round archive, even when the construction program is small. Chat accepts up to 1 MiB per request and 65,536 characters per reply. Generation stops after 512 tokens or 60 seconds (120 seconds for legacy sessions) or around 15 seconds without polling. First-chunk latency includes loading. Chat data stays outside evaluation and research records.

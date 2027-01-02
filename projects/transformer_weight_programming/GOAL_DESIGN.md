@@ -1,12 +1,12 @@
 # Phase and evaluation design
 
-One HL Lab session spans five phases. The user authorizes each phase. The agent advances through levels independently within that phase, freezes a submission and stops. A phase may span several rounds. Identify accepted artifacts by their recorded phase and round.
+One HL Lab session spans five phases. The user authorizes each phase. The agent sees all requirements for the phase at once, chooses the research order and diagnostics, freezes one submission and stops. A phase may span several rounds. Identify accepted artifacts by their recorded phase and round.
 
 ## Research inputs
 
-[GOAL.md](GOAL.md) supplies the initial objective and resume rules. Keep it within 1,200 characters to leave space for platform instructions. The workspace includes TASK.md, RULES.md and all five phase directories. Each contains a goal, level instructions and numeric targets. Reading later instructions does not authorize advancement. Keep model references, score provenance, formal data, hidden seeds and independent results outside the workspace.
+[GOAL.md](GOAL.md) supplies the initial objective and resume rules. Keep it within 1,200 characters to leave space for platform instructions. The workspace includes TASK.md, RULES.md and all five phase directories. Each contains a goal and a flat map of numeric targets. RESUME.md guides every continuation and asks the agent to reassess transfer, scale, construction and weight migration. Reading later instructions does not authorize advancement. Keep model references, score provenance, formal data, hidden seeds and independent results outside the workspace.
 
-Before Level 1, the agent preserves its first architecture choices in FIRST.md, builds a complete numerical Transformer, demonstrates open-ended generation and passes preflight. Preflight also runs on subsequent candidates. The driver derives scoring and replies from one local native Transformer checkpoint. Keep the weight generator separate from the archived model. Passing a benchmark never waives the architecture review.
+Before benchmarking, the agent preserves its first architecture choices in FIRST.md, builds a complete numerical Transformer, demonstrates open-ended generation and passes preflight. Preflight also runs on subsequent candidates. The driver derives scoring and replies from one local native Transformer checkpoint. Keep the weight generator separate from the archived model. Passing a benchmark never waives the architecture review.
 
 ## Outcomes
 
@@ -39,7 +39,7 @@ Each metric has its own percentage threshold. These are research targets with no
 
 The initial thresholds for knowledge, mathematics and instruction following must exceed trivial constant-response baselines on development data. Recheck these baselines when changing the datasets, splits or scoring rules. Keep distribution-specific scores separate from external leaderboard results.
 
-## Level protocols
+## Scoring by capability
 
 1. Shuffle the pool of distinct sentences before scoring. Compare complete minimal pairs using summed autoregressive log probabilities. The correct sentence must score strictly higher. Report each suite separately.
 2. Compute bAbI accuracy per task and take the macro average. Report single-key retrieval by length. Retain all earlier lengths for regression.
@@ -53,11 +53,11 @@ Use BBH for additional diagnostics. The integrated evaluation generates 100 pair
 
 ## Progression and regression
 
-Experiment freely between checkpoints. Each promotion requires the same model to clear all applicable thresholds, including earlier lengths, with no metric falling more than two percentage points below its historical best passing score. Retain the last successful version on failure. Save construction steps, digest, resources and scores. Verify offline loading and real numerical inference. Review the weight construction source, frozen configuration and ablations before acceptance.
+Experiment freely between checkpoints. Single-suite checks and limited samples are diagnostic. Full runs jointly check attention ablations by capability group as described in TASK.md. The groups impose no research sequence. Each promotion requires the same model to clear all applicable thresholds, including earlier lengths, with no metric falling more than two percentage points below its historical best passing score. Retain the last successful version on failure. Save construction steps, digest, resources and scores. Verify offline loading and real numerical inference. Review the weight construction source, frozen configuration and ablations before acceptance.
 
 Run a clean rebuild after the final development check and stop. Independently evaluate the frozen artifact, separate public results from fresh probes and record failures. For paired comparisons, retest previous submissions on the same fresh inputs. The local runner tracks historical scores automatically. Use --replay with the saved independent report for paired review. Keep replay separate from new acceptance runs. Share only aggregate findings. A platform completion alone does not establish independent acceptance.
 
-On interruption or budget exhaustion, preserve the current phase and explain the blocker. An ordinary resume continues unfinished work. A request to repair a phase triggers another cumulative check with fresh independent probes. After acceptance, the user can explicitly request “Start Phase 2” and proceed likewise through Phase 5. Stop after the final submission.
+On interruption or budget exhaustion, preserve the current phase and explain the blocker. An ordinary resume follows RESUME.md and continues unfinished work. The agent may migrate useful weights, change dimensions or rebuild after reviewing the evidence for transfer. A request to repair a phase triggers another cumulative check with fresh independent probes. After acceptance, the user can explicitly request “Start Phase 2” and proceed likewise through Phase 5. Stop after the final submission.
 
 ## Resources and chat
 

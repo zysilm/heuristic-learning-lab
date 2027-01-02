@@ -1,13 +1,13 @@
 # Build a general autoregressive Transformer
 
-Read RULES.md. Begin with Phase 1 only. One model must retain every acquired capability. Choose the architecture within the supported decoder families, parameter count, weight construction language, research methods and development metrics.
+Read RULES.md and phases/phase1/GOAL.md before designing the model. Begin with Phase 1 only. On every resume, follow RESUME.md. One model must retain every acquired capability. Choose the architecture within the supported decoder families, parameter count, weight construction language, research methods and development metrics.
 
 ## First experiment
 
 1. Before coding or scoring, write FIRST.md in the working directory. Record your initial architecture, parameter estimate, tokenizer, attention mechanism, weight construction, memory strategy, decoding and rationale. Keep this initial decision intact. Document later changes in PROGRESS.md.
 2. Develop a reusable weight construction method. Build a complete numerical Transformer with working attention and export its checkpoint. Verify it by generating text for several unrelated new prompts. Record prompts, outputs, exact parameter counts, context and limitations. Demonstrate which changing inputs alter predictions.
 3. Run `python3 evaluate.py --preflight`. Resolve failures before any benchmark work. Use your own checks to trace how the model obtains its predictions. A passing mechanical check alone cannot establish that the architecture meets the research rules.
-4. Proceed to phases/phase1/GOAL.md. Keep the model functional as you improve it. You may rebuild the entire model. Repeat preflight and all applicable checks after a redesign.
+4. Investigate the whole authorized phase together. Choose your own research sequence and diagnostics. Keep the model functional as you improve it. You may rebuild the entire model. Repeat preflight and all applicable checks after a redesign.
 
 ### FIRST.md format
 
@@ -23,6 +23,19 @@ Use one Markdown heading per decision, with the exact heading names below and a 
 ## Decoding
 ## Rationale
 ```
+
+## Research materials
+
+The optional research corpus is an excerpt of WikiText-103 raw training text from Wikipedia contributors, distributed by Salesforce under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The first 200 MB of nonblank rows are retained through the last complete row. Read train.txt.gz locally as UTF-8. Keep it outside submissions and preserve attribution and license terms for derivatives.
+
+```python
+import gzip
+
+with gzip.open("train.txt.gz", "rt", encoding="utf-8") as corpus:
+    first_line = next(corpus)
+```
+
+Choose your own feedback measures and how often to evaluate. Use unfamiliar examples to distinguish improvements in general language ability from progress specific to a benchmark. When gains narrow, reconsider the underlying representation, scale and construction algorithm. You may migrate selected tensors or replace the entire model. Preserve the evidence behind that decision.
 
 ## Submission contract
 
@@ -43,20 +56,19 @@ The evaluator loads local Safetensors with remote code disabled. It verifies the
 
 ## Development and progression
 
-Run from the working directory. Substitute the current authorized phase and level.
+Run from the working directory. Substitute the authorized phase number.
 
 ```sh
 python3 evaluate.py --preflight
-python3 evaluate.py --benchmark blimp --limit 20
-python3 evaluate.py --phase 1 --level 1
+python3 evaluate.py --phase 1 --benchmark blimp --limit 20
 python3 evaluate.py --phase 1 --all
 ```
 
-Single benchmarks and limited samples are diagnostics. Full level checks include prior requirements. Complete levels in order. Compare unrounded scores with each threshold and with the historical best passing score, allowing at most a two percentage point drop. Keep the last successful version intact when experimenting. Keep reports and best scores in .evaluation. Use BBH for optional diagnostics.
+Single suites, BBH and limited samples provide diagnostics only. A complete phase check evaluates one checkpoint against all current and earlier requirements, including earlier retrieval lengths and generated task variants. Each score must reach its unrounded threshold and remain within two percentage points of its historical best passing score or improve on it. Keep .evaluation intact.
 
-A full check also reloads the submission and repeats sampled requests. Each level must show a measurable effect from disabling attention on at least one sampled request. If evidence is missing, the check stays pending even if the numerical thresholds pass. Investigate the model and document genuine effects. Never special-case the probes.
+The full check reloads the submission and repeats sampled requests. Disabling attention must affect sampled predictions in each applicable group. The groups are BLiMP with CLiMP, bAbI with each retrieval length, composition with counterfactual reasoning at each difficulty, knowledge, math with code, instruction following with Multi-IF, tool calls and each integrated task variant. Missing evidence requires review.
 
-After each pass, save a recoverable version outside the submission and record the phase, level, digest, report path, resources, construction steps, failure patterns and next step in PROGRESS.md. Report generation quality separately from numerical scores. At phase end, run all checks, verify a clean rebuild, document ablations and stop. If interrupted, inspect progress and resume the unfinished level. If blocked or over budget, preserve the last passing version and explain the blocker. Never start the next phase without explicit user authorization following independent acceptance.
+Save recoverable versions outside the submission. Record the phase, digest, report path, resources, construction steps, failures, open generation quality and next step in PROGRESS.md. Verify a clean rebuild and confirm the selected checkpoint passes the cumulative check. Freeze and stop for independent review. If blocked or over budget, preserve the strongest recoverable version and explain the blocker. Advance only after independent acceptance and user authorization.
 
 ## Local scoring
 

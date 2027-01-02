@@ -32,32 +32,46 @@ def profile(name, phase):
     return name
 
 
-def levels_through(phase, level):
-    for p in range(1, phase + 1):
-        path = PROJECT / "workspace" / "phases" / f"phase{p}" / "targets.json"
-        levels = json.loads(path.read_text())
-        if p == phase and level and str(level) not in levels:
-            raise ValueError("No such level")
-        for k, items in levels.items():
-            yield f"phase{p}/{k}", {profile(name, p): v for name, v in items.items()}
-            if p == phase and str(level) == k:
-                break
+def phase_targets(phase):
+    path = PROJECT / "workspace" / "phases" / f"phase{phase}" / "targets.json"
+    return json.loads(path.read_text())
 
 
-def targets(phase, level):
+def targets(phase):
     checks = {}
-    for _, items in levels_through(phase, level):
-        for key, value in items.items():
+    for p in range(1, phase + 1):
+        for name, value in phase_targets(p).items():
+            key = profile(name, p)
             checks[key] = max(value, checks.get(key, 0))
     return checks
 
 
-def missing_effect(phase, level, results):
-    return [
-        label
-        for label, items in levels_through(phase, level)
-        if not any(results[key]["attention_changed"] for key in items)
-    ]
+# Joint ablation checks on the frozen candidate. These impose no research order.
+ATTENTION_GROUPS = (
+    ("blimp", "climp"),
+    ("babi", "ruler"),
+    ("composition", "counterfactual"),
+    ("mmlu_redux",),
+    ("math500", "humaneval_plus"),
+    ("ifeval", "multi_if"),
+    ("bfcl",),
+    ("integrated",),
+)
+
+
+def missing_effect(phase, results):
+    missing = []
+    checked = set()
+    for p in range(1, phase + 1):
+        active = phase_targets(p)
+        for group in ATTENTION_GROUPS:
+            keys = tuple(profile(name, p) for name in group if name in active)
+            if not keys or keys in checked:
+                continue
+            checked.add(keys)
+            if not any(results[key]["attention_changed"] for key in keys):
+                missing.append("/".join(keys))
+    return missing
 
 
 def options():
@@ -68,9 +82,8 @@ def options():
     group.add_argument("--preflight", action="store_true")
     group.add_argument(
         "--benchmark",
-        choices=sorted({k.partition("-")[0] for k in targets(5, None)} | {"bbh"}),
+        choices=sorted({k.partition("-")[0] for k in targets(5)} | {"bbh"}),
     )
-    group.add_argument("--level", type=int, choices=range(1, 8))
     group.add_argument("--all", "--regression", action="store_true")
     parser.add_argument("--limit", type=int)
     parser.add_argument(
@@ -183,7 +196,7 @@ def score_checks(args, checks, seed, call, best, formal, report):
 
 def evaluate(args, best, report, model):
     formal = report["independent"]
-    checks = {} if args.preflight else targets(args.phase, args.level)
+    checks = {} if args.preflight else targets(args.phase)
     if args.benchmark:
         key = profile(args.benchmark, args.phase)
         checks = {key: checks.get(key, 0)}
@@ -215,9 +228,9 @@ def evaluate(args, best, report, model):
         if no_effect:
             print("No attention effect on sampled requests:", ", ".join(no_effect))
         report["numerical_pass"] = all(v["passed"] for v in report["results"].values())
-        missing = missing_effect(args.phase, args.level, report["results"])
+        missing = missing_effect(args.phase, report["results"])
         if missing:
-            report["review_levels"] = missing
+            report["review_groups"] = missing
             raise ValueError(
                 "No sampled attention effect for "
                 + ", ".join(missing)
@@ -248,7 +261,6 @@ def main():
     eligible = not (args.limit or args.preflight or args.benchmark or args.replay)
     report = {
         "phase": args.phase,
-        "level": args.level,
         "seed": seed,
         "limit": args.limit,
         "round": args.artifact.parent.name if formal else None,

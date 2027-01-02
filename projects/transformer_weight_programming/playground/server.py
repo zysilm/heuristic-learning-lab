@@ -25,7 +25,7 @@ def protocol_version():
     if not marker.is_file() or not INFERENCE.is_file():
         raise ValueError("Incomplete session. Restore the original snapshot.")
     version = json.loads(marker.read_text()).get("version")
-    if version not in (2, 3):
+    if version not in (2, 3, 4):
         raise ValueError("Unsupported session protocol.")
     return version
 
@@ -52,7 +52,7 @@ def generate(job):
     messages = json.load(sys.stdin.buffer)
     try:
         version = protocol_version()
-        if version == 3:
+        if version >= 3:
             engine = runpy.run_path(str(INFERENCE))["Engine"](Path("submission"))
         else:
             engine_type = (
@@ -196,7 +196,7 @@ def dispatch(path, data):
                 or not row["content"].strip()
             ):
                 raise ValueError("Invalid conversation.")
-        required = "model.safetensors" if version == 3 else "model.py"
+        required = "model.safetensors" if version >= 3 else "model.py"
         if not Path("submission", required).is_file():
             raise ValueError(
                 f"Missing {required}. Select a round with a complete submission."

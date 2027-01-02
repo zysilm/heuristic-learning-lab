@@ -69,7 +69,7 @@ class ChatContract(unittest.TestCase):
     def test_playground_matches_snapshot(self):
         inference = self.workspace / "inference.py"
         shutil.copy(PROJECT / "workspace/inference.py", inference)
-        (self.workspace / "protocol.json").write_text('{"version":3}')
+        (self.workspace / "protocol.json").write_text('{"version":4}')
         checkpoint(self.model.parent)
         engine = runpy.run_path(str(inference))["Engine"](self.model.parent)
         self.assertFalse(self.post("/info")["legacy"])

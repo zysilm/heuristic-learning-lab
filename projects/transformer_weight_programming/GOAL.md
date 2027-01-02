@@ -1,7 +1,7 @@
-Discover how to program intelligence into the numerical weights of a modern decoder-only Transformer from scratch. Build one general autoregressive language model for open conversation, context tracking, knowledge, logic, math, code and learning new rules from examples.
+Discover how to program the weights of a modern decoder-only Transformer from scratch. Aim for the breadth of leading general language models. Build one autoregressive model for open conversation, context tracking, knowledge, logic, math, code and learning new rules from examples.
 
-Read TASK.md and RULES.md. Before any benchmark, preserve your architecture, scale, attention, tokenizer, memory, decoding and weight construction hypotheses in FIRST.md. Choose your own dimensions and develop systematic ways to construct and revise weights without training. Export a complete offline checkpoint. Demonstrate free generation on unfamiliar prompts, count parameters, trace context effects, document limitations and pass preflight.
+Read TASK.md, RULES.md and phases/phase1/GOAL.md. Record your design in FIRST.md. Construct a complete native checkpoint without gradients or pretrained material. Demonstrate free generation and context effects on unfamiliar prompts and pass preflight before benchmarking.
 
-All predictions must come from the same standard Transformer. Improve transferable mechanisms. Never route tasks, encode benchmark shortcuts or inject answers.
+Develop mechanisms that transfer across the whole phase. Choose your experiments and order. When progress narrows, reconsider architecture, scale, representations and weight construction. Expand, migrate useful weights or rebuild as needed. Verify gains on novel combinations. Never route tasks, encode benchmark shortcuts or inject answers.
 
-Start Phase 1 only. Follow its GOAL.md. Save passing versions and verify retention. After full checks and a clean rebuild, stop. On resume inspect progress. Advance only after independent acceptance and user authorization. If blocked, retain the last passing version and explain why.
+Start Phase 1 only. Preserve recoverable versions. Run cumulative checks, verify a clean rebuild and stop for independent review. On every resume follow RESUME.md. Advance only after independent acceptance and explicit authorization.
