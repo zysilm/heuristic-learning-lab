@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HL Chat</title>
+    <link rel="stylesheet" href="./chat.css" />
+    <script src="./chat.js" defer></script>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="mark" viewBox="0 0 56 56">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="4.8"
+            stroke-linecap="round"
+          >
+            <path
+              d="M5 25v6M13 18v20M21 7v42M29 15v26M37 9v38M45 18v20M53 25v6"
+            />
+          </g>
+        </symbol>
+      </defs>
+    </svg>
+    <header>
+      <div>
+        <svg aria-hidden="true"><use href="#mark" /></svg> HL Chat
+      </div>
+      <button id="reset">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12h14M12 5v14" /></svg
+        >New chat
+      </button>
+    </header>
+    <main>
+      <section id="welcome">
+        <svg aria-hidden="true"><use href="#mark" /></svg>
+        <h1>What’s on your mind?</h1>
+      </section>
+      <section id="feed" hidden aria-label="Conversation"></section>
+    </main>
+    <footer>
+      <div id="error" role="alert"></div>
+      <div class="composer">
+        <textarea
+          aria-label="Message"
+          id="input"
+          placeholder="Message the model"
+          rows="1"
+          autofocus
+        ></textarea>
+        <button id="send" disabled aria-label="Send">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 20V4m-7 7 7-7 7 7" />
+          </svg>
+        </button>
+      </div>
+      <div class="note">
+        Only run trusted submissions. Models run with your local permissions. Closing this page clears the chat.
+      </div>
+    </footer>
+  </body>
+</html>

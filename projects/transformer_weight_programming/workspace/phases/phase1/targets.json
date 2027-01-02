@@ -1,0 +1,28 @@
+{
+  "1": {
+    "blimp": 65.0,
+    "climp": 65.0
+  },
+  "2": {
+    "babi": 80.0,
+    "ruler": 80.0
+  },
+  "3": {
+    "composition": 60.0,
+    "counterfactual": 60.0
+  },
+  "4": {
+    "mmlu_redux": 30.0
+  },
+  "5": {
+    "math500": 5.0,
+    "humaneval_plus": 5.0
+  },
+  "6": {
+    "ifeval": 20.0,
+    "multi_if": 10.0
+  },
+  "final": {
+    "integrated": 50.0
+  }
+}

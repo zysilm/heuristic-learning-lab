@@ -1,58 +1,44 @@
-# 从零构造现代 Transformer 语言模型
+# Building a modern Transformer language model from scratch
 
-项目标识为 `transformer_weight_programming`。本文记录第一阶段确定的研究方案，供项目设计者使用，保留在研究 Agent 的初始工作目录之外。
+This design is for project maintainers. Keep it outside the initial research workspace.
 
-## 研究问题
+## Research question
 
-在没有预训练权重和外部训练语料、也不使用反向传播或梯度下降的条件下，研究 Agent 能否通过启发式学习和权重空间编程（Weight-Space Programming，WSP），从零构造一个能在陌生输入上泛化的现代 Transformer 自回归语言模型？
+Can heuristic learning and weight-space programming construct a modern autoregressive Transformer that generalizes to unfamiliar inputs without pretrained weights, external training corpora, backpropagation or gradient descent?
 
-核心问题是模型能否把已有能力组合起来，处理研发期间没有见过的概念、表达和任务。以当前先进通用语言模型的能力为长期参照。是否接近这一水平，由独立实验回答。
+Investigate how the model combines existing capabilities to handle unfamiliar concepts, expressions and task combinations. The research agent may encode its existing knowledge through programs it writes. Distinguish knowledge written directly into weights, information acquired from the current context and reasoning about new problems. Independent evaluation measures progress toward the long-term capabilities of advanced general language models.
 
-这里的“从零”限定交付模型的初始材料。研究 Agent 自身已有的知识可以通过它编写的程序进入模型。研究记录应区分直接写入的知识、由模型从当前上下文获得的信息，以及模型在新问题上表现出的能力。
+## Intended use
 
-## 从第一轮说明完整目标
+Describe the full application from the first round. The model should generate coherent text, follow instructions and track references, facts and corrections across turns. It should answer knowledge questions, learn rules and definitions from a few examples, apply them in novel combinations, reason logically and mathematically, and write code. Later phases increase difficulty while checking retention.
 
-第一轮就向研究 Agent 说明模型最终要面对的使用场景。后续轮次可以逐步提高任务难度和验证强度，持续检查早期能力是否保留。
+## Architecture and methods
 
-- **语言与对话**　理解中英文及其他语言的自然表达，遵循指令，生成连贯文本，在多轮对话中追踪指代、事实和修正。
-- **知识与现场学习**　回答知识问题，从用户当场提供的定义、规则和少量示例中学习，并把新信息用到未见组合中。
-- **推理与生成**　完成逻辑和数学推理、编写代码，能够在同一请求里结合多种能力。
+Use a modern Transformer. Explore efficient computation, memory, internal representations and scalable inference. Possible techniques include rotary position embeddings, gated feed-forward networks, grouped-query attention, sparse or linear attention, recurrent memory, mixtures of experts and cross-layer parameter sharing.
 
-## 给出技术方向，保留架构选择权
+The agent designs the tokenizer, network, parameter representation, weight construction, memory and inference engine. It chooses methods, development metrics and model size within the resource budget. It may shrink, expand or rebuild at any point. Investigate which mechanisms work when writing weights directly.
 
-项目明确要求现代 Transformer，并提示研究 Agent 考虑高效计算、记忆、内部表示和可扩展推理。可供考察的技术包括旋转位置编码、门控前馈网络、分组查询注意力、混合专家、稀疏或线性注意力、循环记忆和跨层参数共享。
+## Materials and constraints
 
-这些技术是研究线索。采用哪些组件、如何组合、是否发明新的计算机制，均由研究 Agent 决定。适合梯度训练的设计在直接编写权重时是否仍有优势，也属于研究问题。项目不指定参考模型、层数、宽度、参数量或逐轮扩容计划。
+Provide general numerical, tensor, serialization and profiling tools as available, a conversation protocol, development feedback, independent evaluation, resource measurement and an interactive playground. The agent creates its own experiments, implementation, weight generator, optimizations and reproducible offline submission.
 
-研究 Agent 自行设计分词器、网络结构、参数表示、权重构造程序、记忆机制与推理引擎。允许在任何一轮缩小、扩展或重建模型。研究方法、开发指标和阶段安排由 Agent 自定。
+Exclude existing language model implementations, pretrained tokenizers or weights, external training corpora, teacher answers, reference solutions and historical submissions from the initial environment. Research and deployment run offline without other models or external intelligence services. Use only approved local materials, agent-generated content and experiment feedback.
 
-## 初始材料与运行边界
+Direct parameter assignment and programmatic construction with formulas or loops are allowed. Backpropagation, gradient descent and estimated gradient updates are prohibited, including through general-purpose libraries.
 
-| 项目方提供 | 研究 Agent 自行研发 |
-| --- | --- |
-| 通用数值计算、张量、序列化与性能分析工具，可包括 NumPy、PyTorch、SciPy、Safetensors | 模型实现、权重生成、推理与计算优化 |
-| 文本对话协议、开发实验接口与可验证的反馈 | 自造样例、实验脚本、诊断方法与改进策略 |
-| 独立验收环境、资源计量和交互试验台 | 可离线运行、可重复构建的完整提交 |
+## Delivery and interaction
 
-初始环境不提供现成语言模型实现、预训练分词器、模型权重、外部训练语料、教师问答、参考答案或历史解法。开发过程中只使用获准的本地材料、Agent 自行生成的内容和实验反馈。研究与部署均不联网，不调用其他模型或外部智能服务。
+Use Flexible mode (`artifact = "free"`). Freeze the selected version in `freeze/nominal/` with all specialized files required to load or reconstruct it in a clean environment. Internal structure, language and storage format remain open. See [TASK.md](workspace/TASK.md) for the interface.
 
-允许直接填写参数，也允许用公式、循环和程序批量生成或修改权重。禁止反向传播、梯度下降和基于估计梯度的参数更新。通用计算库不改变这些限制。
+Playground and evaluation use the same ordered conversation input and next-reply interface. Support new conversations, follow-ups and historical versions. Supply no task labels, benchmark names or solver selection signals.
 
-## 模型交付与交互
+Generate replies through tokenization, numerical Transformer inference and autoregressive decoding. Keep construction separate from request handling. Allow inference optimizations while excluding external task routing, independent solvers, prepared answer lookup and externally composed replies emitted token by token.
 
-采用 HL Lab 的 **Flexible** 模式（`artifact = "free"`）。每轮选定的完整成果放在 `freeze/nominal/`。文件数量、目录结构、语言和存储格式由研究 Agent 决定。提交应包含从干净环境加载或重建模型所需的全部专用材料，不能依赖研究工作目录里的临时文件。
+## Evidence
 
-Playground 与独立评测共用一个文本对话入口。输入为有顺序的对话历史，输出为模型生成的下一条回复。支持新对话、连续追问和切换历史轮次，在相同上下文下比较不同提交。入口不传递题型、评测集名称或求解器选择信号。
+- **Generalization.** After freezing, introduce fresh facts, random symbols, paraphrases and new combinations. Change one relationship, query order or prior fact at a time. Report familiar tasks, transfer and open conversation separately.
+- **Model contribution.** Trace active layers and parameters. Replace or disable key components and inspect failures to distinguish copying, recall and inference. A score drop alone cannot establish general intelligence.
+- **Cost.** Measure program and data size, expanded weights, nonzero parameters, peak memory, speed and context capacity. Set upper limits while leaving model size open.
+- **Independence.** Keep hidden questions, baseline outputs and formal reports outside the research workspace. Match inputs and budgets for comparisons. Record agent completion and independent acceptance separately.
 
-模型内部通过分词、Transformer 数值前向和自回归解码产生回答。允许专用推理优化，但禁止在模型外解析题型、运行独立求解器、检索预写答案或预先拼好整句再逐个输出。权重构造与用户请求处理须可区分，便于复核新输入如何影响预测。
-
-## 如何判断研究进展
-
-- **验证泛化。** 在冻结后引入新事实、随机符号、未公开的表达和任务组合。成对改变中间关系、查询顺序或先前事实，检查回答能否随条件正确变化。分别报告已知题型、改写、跨任务迁移和开放对话表现。
-- **验证模型的作用。** 检查真实推理路径，记录哪些计算层和参数参与了预测。通过替换或关闭关键模块进行对照，结合失败样本区分记忆、复制与推理。消融导致分数下降本身不足以证明获得了通用能力。
-- **验证成本。** 分别记录生成程序和专用数据大小、展开后的权重规模、非零参数量、峰值内存、推理速度与上下文容量。资源预算设上限，允许 Agent 自主选择实际规模。
-- **保持评测独立。** 隐藏题、基线输出和正式结果留在研究工作目录之外。对照模型使用相同输入和可比预算。Agent 自评完成与独立验收分别记录。
-
-## 下一阶段
-
-第二阶段再起草正式 Goal，确定首轮可完成的目标、停止条件、资源上限和验收口径。长期愿景不直接充当单轮必须达到的分数线。
+See [GOAL_DESIGN.md](GOAL_DESIGN.md) for the five phases and stopping conditions.

@@ -1,0 +1,34 @@
+"""Install offline benchmark data once per HL Lab checkout."""
+
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1] / "data" / "benchmarks" / HERE.name
+
+
+def main():
+    marker = HERE / "workspace" / "benchmark.ready"
+    marker.unlink(missing_ok=True)
+    ROOT.mkdir(parents=True, exist_ok=True)
+    if ROOT.resolve() != ROOT:
+        raise ValueError("Linked benchmark directory")
+    args = ["uv", "pip", "install", "--python", sys.executable, "pyarrow==23.0.1"]
+    requirements = HERE / "requirements-instructions.txt"
+    if requirements.exists():
+        args.extend(["-r", str(requirements)])
+    subprocess.run(args, check=True)
+    from benchmarks import datasets, instructions
+
+    datasets.prepare(ROOT)
+    instructions.prepare(ROOT)
+    size = sum(p.stat().st_size for p in ROOT.rglob("*") if p.is_file())
+    if size > 5_000_000_000:
+        raise ValueError("Benchmark cache exceeds 5 GB")
+    marker.write_text(str(HERE), encoding="utf-8")
+    print(f"Benchmark cache: {ROOT} ({size / 1e6:.1f} MB)")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,9 @@
+id = "transformer_weight_programming"
+name = "Transformer Weight Programming"
+name_en = "Transformer Weight Programming"
+language = "en"
+artifact = "free"
+copyable = false
+visualization = "required"
+playground = "required"
+required_files = ["benchmark.ready"]

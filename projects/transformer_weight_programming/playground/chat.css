@@ -1,0 +1,245 @@
+:root {
+  color-scheme: light dark;
+  --paper: #fdfdfc;
+  --ink: #1c2627;
+  --muted: #697475;
+  --line: #dde3e1;
+  --soft: #f1f4f3;
+  --accent: #108471;
+  --bubble: #e8f4ef;
+  font:
+    16px/1.7 system-ui,
+    sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #171b1c;
+    --ink: #edf2f2;
+    --line: #394243;
+    --soft: #242b2c;
+    --muted: #a6b0af;
+    --accent: #65dec4;
+    --bubble: #1e3934;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+}
+button,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+}
+button,
+header div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+button {
+  cursor: pointer;
+  border-radius: 20px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 550;
+}
+button:hover {
+  background: var(--soft);
+}
+svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  font-size: 17px;
+  font-weight: 680;
+  letter-spacing: -0.4px;
+}
+header div svg,
+#welcome svg {
+  color: var(--accent);
+  width: 24px;
+  height: 24px;
+}
+#reset {
+  border: 1px solid var(--line);
+}
+main {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+body:has(#feed[hidden]) main {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+body:has(#feed[hidden]) footer {
+  margin-bottom: clamp(0px, 35dvh - 65px, 400px);
+}
+#welcome {
+  text-align: center;
+}
+#welcome svg {
+  width: 52px;
+  height: 52px;
+}
+h1 {
+  font-size: clamp(22px, 4vw, 32px);
+  font-weight: 550;
+  margin: 8px 0 20px;
+  letter-spacing: -0.8px;
+}
+footer,
+#feed {
+  width: min(740px, 94%);
+  margin: 0 auto;
+}
+footer {
+  padding: 10px 0;
+}
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  padding: 10px 11px 10px 20px;
+  box-shadow: 0 3px 14px #132f2810;
+}
+.composer:focus-within {
+  border-color: var(--muted);
+}
+textarea {
+  resize: none;
+  flex: 1;
+  min-width: 0;
+  max-height: 30dvh;
+  padding: 5px 0;
+  outline: none;
+}
+textarea::placeholder {
+  color: var(--muted);
+}
+#send {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 10px;
+}
+#send:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.note {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  margin: 10px auto 0;
+}
+#error {
+  color: light-dark(#a03531, #ffa5a1);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+article {
+  margin: 20px 4px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.user {
+  border-radius: 20px 20px 5px 20px;
+  background: var(--bubble);
+  max-width: 85%;
+  padding: 10px 16px;
+  width: fit-content;
+  margin-left: auto;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 10px;
+  margin: 6px 0 0;
+}
+.meta button {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.wait::after {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 1s infinite alternate;
+}
+@keyframes pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wait::after {
+    animation: none;
+  }
+}
+code,
+pre {
+  font:
+    14px/1.6 ui-monospace,
+    monospace;
+  background: var(--soft);
+  padding: 3px 5px;
+  border-radius: 6px;
+}
+pre {
+  overflow: auto;
+  padding: 16px;
+  border-radius: 14px;
+  margin: 6px 0;
+}
+.kw {
+  color: var(--accent);
+  font-weight: 650;
+}
+.str {
+  color: light-dark(#935211, #f8cc8e);
+}
+h2,
+h3,
+h4 {
+  margin: 8px 0 0;
+}
+@media (max-height: 360px) {
+  #welcome svg,
+  .note {
+    display: none;
+  }
+  header {
+    padding: 5px 12px;
+  }
+  h1 {
+    margin: 0;
+  }
+}
