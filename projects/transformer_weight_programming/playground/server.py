@@ -1,8 +1,11 @@
 """One bounded, explicitly requested generation per view. Poll via the same WSGI route."""
 
+import contextlib
 import json
 import os
 import re
+import runpy
+import signal
 import subprocess
 import sys
 import tempfile
@@ -11,6 +14,28 @@ from pathlib import Path
 
 SCRIPT = str(Path(__file__).resolve())
 LIMIT = 65536
+INFERENCE = Path("workspace/inference.py")
+
+
+def legacy():
+    if INFERENCE.is_file():
+        return False
+    if Path("workspace/protocol.json").exists():
+        raise ValueError(
+            "This session is missing its inference module. Restore its snapshot."
+        )
+    return True
+
+
+def check_memory():
+    if sys.platform != "win32":
+        import resource
+
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        if sys.platform != "darwin":
+            peak *= 1024
+        if peak > 4 * 1024**3:
+            raise MemoryError("Model peak memory exceeded 4 GiB.")
 
 
 def publish(job, **state):
@@ -23,19 +48,30 @@ def generate(job):
     start = time.monotonic()
     messages = json.load(sys.stdin.buffer)
     try:
+        # Load the session's original decoder before exposing submission imports.
+        # Only old snapshots without this file use the legacy chat API.
+        engine_type = None if legacy() else runpy.run_path(str(INFERENCE))["Engine"]
         # Keep normal imports and model-relative file access inside the submission.
         os.chdir("submission")
         sys.path.insert(0, os.getcwd())
         import model
 
-        response = model.chat(messages)
+        engine = engine_type(model) if engine_type else None
+        if engine:
+            check_memory()
+        decode_start = time.monotonic()
+        response = engine.chat(messages) if engine else model.chat(messages)
         chunks = [response] if isinstance(response, str) else response
         text = ""
         first = None
         last = 0
         for delta in chunks:
+            if engine:
+                check_memory()
             if not isinstance(delta, str):
-                raise TypeError("chat(messages) must return a string or yield text chunks")
+                raise TypeError(
+                    "chat(messages) must return a string or yield text chunks"
+                )
             if not delta:
                 continue
             text += delta
@@ -49,7 +85,16 @@ def generate(job):
                 last = now
         if not text.strip():
             raise ValueError("The model returned no text.")
-        publish(job, text=text, first=first, done=True)
+        stats = None
+        if engine:
+            check_memory()
+            duration = time.monotonic() - decode_start
+            stats = {
+                "parameters": int(engine.counts["parameters"]),
+                "context": int(engine.counts["context"]),
+                "tokens_per_second": round(engine.generated_tokens / duration, 1),
+            }
+        publish(job, text=text, first=first, done=True, stats=stats)
     except Exception as exc:  # noqa: BLE001 - report user model failures across the process boundary
         publish(job, error=f"{type(exc).__name__} · {str(exc)[:240]}", done=True)
 
@@ -58,11 +103,14 @@ def supervise(job):
     # The dashboard buffers WSGI responses. A short-lived watchdog survives the
     # start request, owns the model child and stops it when polling ceases.
     lease = job / "lease"
+    timeout = 120 if legacy() else 60
     with subprocess.Popen(
         [sys.executable, "-IB", SCRIPT, "generate", str(job)],
         stdin=sys.stdin.buffer,
+        start_new_session=True,
+        env={**os.environ, "OPENBLAS_NUM_THREADS": "1"},
     ) as child:
-        deadline = time.monotonic() + 120
+        deadline = time.monotonic() + timeout
         try:
             while child.poll() is None:
                 if not lease.exists() or time.time() - lease.stat().st_mtime > 15:
@@ -70,7 +118,11 @@ def supervise(job):
                 if time.monotonic() >= deadline:
                     child.kill()
                     child.wait()
-                    publish(job, error="Generation exceeded 120 seconds. Try a shorter message.", done=True)
+                    publish(
+                        job,
+                        error=f"Generation exceeded {timeout} seconds. Try a shorter message.",
+                        done=True,
+                    )
                     break
                 time.sleep(0.1)
             if lease.exists() and time.monotonic() < deadline:
@@ -80,9 +132,17 @@ def supervise(job):
                     final = {}
                 if final.get("done"):
                     return
-                publish(job, error="Model process exited unexpectedly. Check dependencies and available memory.", done=True)
+                publish(
+                    job,
+                    error="Model process exited unexpectedly. Check dependencies and available memory.",
+                    done=True,
+                )
         finally:
-            if child.poll() is None:
+            # Model helpers may outlive the process that produced the last token.
+            if os.name == "posix":
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(child.pid, signal.SIGKILL)
+            elif child.poll() is None:
                 child.kill()
 
 
@@ -96,6 +156,8 @@ def cleanup(job):
 
 
 def dispatch(path, data):
+    if path == "/info":
+        return {"legacy": legacy()}
     if not isinstance(data, dict) or not re.fullmatch(
         "[a-f0-9]{32}", str(data.get("id"))
     ):
@@ -105,20 +167,33 @@ def dispatch(path, data):
         raise ValueError("Invalid working directory.")
     lease = job / "lease"
     if path == "/start":
+        legacy()  # Reject an incomplete snapshot before starting the watchdog.
         messages = data.get("messages")
-        if not isinstance(messages, list) or not messages or len(messages) % 2 == 0:
+        if not isinstance(messages, list) or not messages:
+            raise ValueError("Provide a conversation ending with a user message.")
+        roles = (
+            ["system"]
+            if isinstance(messages[0], dict) and messages[0].get("role") == "system"
+            else []
+        )
+        turns = len(messages) - len(roles)
+        if turns % 2 == 0:
             raise ValueError("The last message must be from the user.")
-        for i, row in enumerate(messages):
+        roles.extend(["user", "assistant"] * (turns // 2))
+        roles.append("user")
+        for role, row in zip(roles, messages, strict=True):
             if (
                 not isinstance(row, dict)
                 or set(row) != {"role", "content"}
-                or row["role"] != ("assistant" if i % 2 else "user")
+                or row["role"] != role
                 or not isinstance(row["content"], str)
                 or not row["content"].strip()
             ):
                 raise ValueError("Invalid conversation.")
         if not Path("submission/model.py").is_file():
-            raise ValueError("Missing model.py. Select a round with a complete submission.")
+            raise ValueError(
+                "Missing model.py. Select a round with a complete submission."
+            )
         if any(Path.cwd().glob(".chat-*/lease")):
             raise ValueError("Generation in progress. Try again shortly.")
         job.mkdir()

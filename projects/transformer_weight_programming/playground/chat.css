@@ -83,6 +83,12 @@ header div svg,
 #reset {
   border: 1px solid var(--line);
 }
+#legacy {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: normal;
+  font-weight: 500;
+}
 main {
   flex: 1;
   overflow: auto;
@@ -175,6 +181,7 @@ article {
 }
 .meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   font-size: 12px;
   color: var(--muted);

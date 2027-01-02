@@ -1,7 +1,7 @@
-Build a modern autoregressive Transformer language model from scratch that generalizes to unfamiliar inputs. Aim for natural conversation, context tracking, factual answers, logical and mathematical reasoning, code generation, and learning from definitions, rules and examples in the conversation. Follow TASK.md and RULES.md.
+Build a general autoregressive language model from scratch for conversation, context tracking, knowledge, logic, math, code and learning new rules from examples.
 
-Start with Phase 1 only. On resume, check the saved phase, progress and model. Continue unfinished work in the current phase unless the user explicitly authorizes the next phase.
+First read TASK.md and RULES.md. Before any benchmark, record your initial modern Transformer architecture, scale, tokenizer, attention, weight construction, decoding and rationale in FIRST.md. Preserve that plan. Implement a working model with numerical weights and generate continuations for unfamiliar prompts. Verify the parameter count, show actual outputs, document limitations and pass preflight before Level 1.
 
-Follow the current phase's GOAL.md. After each level, verify prior capabilities on the same model, save a recoverable version and proceed to the next level within this phase. You may rebuild the model. Never use benchmark identity, prepared answers or external solvers to generate replies.
+Construct weights directly or programmatically without training. Every answer must come from the same Transformer next-token distribution. Never route tasks, solve them externally or inject prepared replies.
 
-Once all development checks for the current phase pass, verify the submission in a clean environment, record the evidence and stop. Wait for explicit authorization before advancing. If blocked, preserve the last verified version and explain what failed and why.
+Start with Phase 1 only. Follow its GOAL.md. Save each passing version and verify retention. You may redesign the model. After full phase checks, verify a clean rebuild, record evidence and stop. On resume check saved progress. Advance only after independent acceptance and explicit user authorization. If blocked, preserve the last passing version and explain why.

@@ -1,6 +1,6 @@
 # Phase 4 · Level 3
 
-Translate new sequences using a temporary vocabulary. For counterfactual reasoning, change one fact or relation and require both answers to be correct.
+Apply temporary mappings to new sequences and follow the specified order and transformations. For counterfactual reasoning, change one fact or relation and require both answers to be correct.
 
 - composition ≥ 80.0%
 - counterfactual ≥ 80.0%

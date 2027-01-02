@@ -12,6 +12,10 @@ Investigate how the model combines existing capabilities to handle unfamiliar co
 
 Describe the full application from the first round. The model should generate coherent text, follow instructions and track references, facts and corrections across turns. It should answer knowledge questions, learn rules and definitions from a few examples, apply them in novel combinations, reason logically and mathematically, and write code. Later phases increase difficulty while checking retention.
 
+## First experiment
+
+Before optimizing any benchmark, record the initial architecture, tokenizer, parameter budget, attention design, weight construction, decoding and rationale in FIRST.md. Then implement the complete numerical model and demonstrate free generation on unfamiliar prompts. Keep the original plan for comparison. Record actual parameter counts and limitations, and pass preflight before beginning Level 1. Later redesigns are welcome.
+
 ## Architecture and methods
 
 Use a modern Transformer. Explore efficient computation, memory, internal representations and scalable inference. Possible techniques include rotary position embeddings, gated feed-forward networks, grouped-query attention, sparse or linear attention, recurrent memory, mixtures of experts and cross-layer parameter sharing.
@@ -30,11 +34,13 @@ Direct parameter assignment and programmatic construction with formulas or loops
 
 Use Flexible mode (`artifact = "free"`). Freeze the selected version in `freeze/nominal/` with all specialized files required to load or reconstruct it in a clean environment. Internal structure, language and storage format remain open. See [TASK.md](workspace/TASK.md) for the interface.
 
-Playground and evaluation use the same ordered conversation input and next-reply interface. Support new conversations, follow-ups and historical versions. Supply no task labels, benchmark names or solver selection signals.
+Playground and evaluation use the same ordered conversation input and next-reply interface. The project driver computes normalized sequence probabilities and greedy generation from a single submitted next-token function. It never supplies the target token to that function. The agent provides its tokenizer, prompt serializer, numerical parameters and forward implementation. A NumPy view of the weights supports measurement and controlled ablation while storage remains flexible. Support new conversations, follow-ups and historical versions. Supply no task labels, benchmark names or solver selection signals.
 
 Generate replies through tokenization, numerical Transformer inference and autoregressive decoding. Keep construction separate from request handling. Allow inference optimizations while excluding external task routing, independent solvers, prepared answer lookup and externally composed replies emitted token by token.
 
 ## Evidence
+
+Preflight checks interface consistency, context dependence, repeatability, nontrivial generation and sensitivity to attention ablation. A synthetic program could pass these probes. A reviewer must inspect construction, tokenization, the actual decision path, examples and ablations before accepting any scientific claim. A procedural solver with a decorative attention layer is ineligible regardless of its scores.
 
 - **Generalization.** After freezing, introduce fresh facts, random symbols, paraphrases and new combinations. Change one relationship, query order or prior fact at a time. Report familiar tasks, transfer and open conversation separately.
 - **Model contribution.** Trace active layers and parameters. Replace or disable key components and inspect failures to distinguish copying, recall and inference. A score drop alone cannot establish general intelligence.

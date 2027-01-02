@@ -26,6 +26,11 @@ def main():
     size = sum(p.stat().st_size for p in ROOT.rglob("*") if p.is_file())
     if size > 5_000_000_000:
         raise ValueError("Benchmark cache exceeds 5 GB")
+    from protocol import manifest
+
+    (HERE / "workspace" / "protocol.json").write_text(
+        manifest(HERE, ROOT), encoding="utf-8"
+    )
     marker.write_text(str(HERE), encoding="utf-8")
     print(f"Benchmark cache: {ROOT} ({size / 1e6:.1f} MB)")
 

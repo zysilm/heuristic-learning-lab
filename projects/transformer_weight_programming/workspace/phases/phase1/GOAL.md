@@ -2,7 +2,7 @@
 
 Track facts and corrections, apply new rules, answer basic questions and produce short texts and simple code.
 
-Start from scratch. Complete these levels in order using TASK.md.
+Complete the first experiment in TASK.md and pass preflight before beginning Level 1. Complete these levels in order using TASK.md.
 
 - [Level 1](level01.md)
 - [Level 2](level02.md)

@@ -12,14 +12,14 @@
     "counterfactual": 60.0
   },
   "4": {
-    "mmlu_redux": 30.0
+    "mmlu_redux": 35.0
   },
   "5": {
-    "math500": 5.0,
+    "math500": 10.0,
     "humaneval_plus": 5.0
   },
   "6": {
-    "ifeval": 20.0,
+    "ifeval": 35.0,
     "multi_if": 10.0
   },
   "final": {

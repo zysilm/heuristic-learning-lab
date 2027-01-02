@@ -12,4 +12,4 @@ Start from the accepted submission for the previous phase. Complete these levels
 - [Level 6](level06.md)
 - [Level 7](level07.md)
 
-The integrated check requires at least 60.0% across tasks combining new definitions, corrections and calculation. Run `python3 evaluate.py --phase 2 --all`. Once it passes, freeze, verify and stop.
+The integrated check requires at least 60.0% across tasks combining quantity changes, corrected prices and output constraints. Run `python3 evaluate.py --phase 2 --all`. Once it passes, freeze, verify and stop.

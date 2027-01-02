@@ -71,6 +71,14 @@ async function request(action, id, messages) {
     throw new Error(result.error || "Please reopen Playground.");
   return result;
 }
+// Check the frozen workspace version without loading submitted code.
+request("info")
+  .then(({ legacy }) => {
+    $("legacy").hidden = !legacy;
+  })
+  .catch((e) => {
+    $("error").textContent = e.message;
+  });
 function stop() {
   const id = active;
   if (id) {
@@ -105,7 +113,8 @@ async function run() {
   input.focus();
   main.scrollTop = main.scrollHeight;
   let reply = "",
-    first;
+    first,
+    stats;
   try {
     await request("start", id, historyRows);
     if (active !== id) await request("stop", id);
@@ -120,7 +129,10 @@ async function run() {
         message.textContent = reply;
         if (pinned) main.scrollTop = main.scrollHeight;
       }
-      if (r.done) break;
+      if (r.done) {
+        stats = r.stats;
+        break;
+      }
       await new Promise((resolve) => setTimeout(resolve, 110));
     }
   } catch (e) {
@@ -144,6 +156,14 @@ async function run() {
     cancelled ? "Stopped" : reply ? "First chunk " + first + " ms" : "",
     "meta",
   );
+  if (stats && !cancelled) {
+    node(
+      "span",
+      meta,
+      `${stats.tokens_per_second} tok/s · ${stats.parameters.toLocaleString()} params · ${stats.context.toLocaleString()} context`,
+    ).title =
+      "Tokens per second includes the stop token and excludes model loading.";
+  }
   node("button", meta, "↻  Regenerate").onclick = () => {
     if (reply) historyRows.splice(-2);
     article.previousElementSibling.remove();
