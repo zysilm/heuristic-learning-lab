@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "workspace"))
 from inference import Engine
@@ -24,38 +25,25 @@ def peak():
 def fingerprint(engine):
     digest = hashlib.sha256()
     for name, value in sorted(engine.weights.items()):
-        digest.update(repr((name, value.shape, value.dtype.str)).encode())
-        digest.update(np.ascontiguousarray(value).view(np.uint8))
+        digest.update(repr((name, value.shape, value.dtype)).encode())
+        digest.update(value.contiguous().view(torch.uint8).numpy())
     return digest.hexdigest()
-
-
-def disabled(engine):
-    zeroed = dict(engine.weights)
-    for name in engine.attention:
-        zeroed[name] = np.broadcast_to(
-            np.zeros((), engine.weights[name].dtype), engine.weights[name].shape
-        )
-    return zeroed
 
 
 def changed(engine, method, value):
     """Check actual scored inputs, independently of admission probes."""
     if method == "logprob":
         regular = engine.logprob(value)
-        original = engine.weights
-        engine.weights = disabled(engine)
-        try:
+        with engine.without_attention():
             return not bool(
                 np.isclose(regular, engine.logprob(value), rtol=1e-7, atol=1e-8)
             )
-        finally:
-            engine.weights = original
     prefix = engine.prompt(value)
-    zeroed = disabled(engine)
     for _ in range(8):
         token = int(engine.scores(prefix).argmax())
-        if token != engine.scores(prefix, zeroed).argmax():
-            return True
+        with engine.without_attention():
+            if token != engine.scores(prefix).argmax():
+                return True
         if token == engine.eos:
             break
         prefix.append(token)
@@ -65,7 +53,6 @@ def changed(engine, method, value):
 def preflight(engine):
     """Falsification probes only. Confirm the architecture and task paths by inspection."""
     original = fingerprint(engine)
-    zeroed = disabled(engine)
     samples = []
     changes = 0
     tested = 0
@@ -93,7 +80,8 @@ def preflight(engine):
         for _ in range(8):
             scores = engine.scores(prefix)
             candidate = int(scores.argmax())
-            changes += int(candidate != engine.scores(prefix, zeroed).argmax())
+            with engine.without_attention():
+                changes += int(candidate != engine.scores(prefix).argmax())
             tested += 1
             if candidate == engine.eos:
                 break
@@ -101,7 +89,7 @@ def preflight(engine):
     if not history_effect:
         raise ValueError("Forward pass did not distinguish earlier context")
     if not changes:
-        raise ValueError("Zeroing attention.* never changed a sampled greedy decision")
+        raise ValueError("Disabling attention never changed a sampled greedy decision")
     if len({s["output"] for s in samples if s["output"].strip()}) < 2 or not any(
         s["tokens"] >= 3 and s["output"].strip() for s in samples
     ):
@@ -125,10 +113,7 @@ def preflight(engine):
 
 def main(out):
     start = time.monotonic()
-    sys.path.insert(0, os.getcwd())
-    import model
-
-    engine = Engine(model)
+    engine = Engine(Path.cwd())
     loaded = time.monotonic()
     probes = preflight(engine)
     info = {

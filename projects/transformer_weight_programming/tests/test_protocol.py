@@ -67,6 +67,7 @@ class ProtocolTests(unittest.TestCase):
             cache = root / "cache"
             files = [
                 "protocol.py",
+                "prepare.py",
                 "GOAL.md",
                 "evaluate.py",
                 "workspace/inference.py",

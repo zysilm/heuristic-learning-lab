@@ -1,32 +1,32 @@
-"""Synthetic ABI fixture for interface tests only. No language task or model implementation."""
+"""Small random checkpoint for interface tests only. Never copied into the workspace."""
 
-import numpy as np
+import torch
+from transformers import AutoModelForCausalLM, LlamaConfig
 
-BOS, EOS, CONTEXT = 256, 257, 2048
-
-
-def encode(text):
-    return list(text.encode())
+from workspace.inference import build_tokenizer, export_checkpoint
 
 
-def decode(ids):
-    return bytes(ids).decode(errors="replace")
-
-
-def format_chat(messages):
-    return "\n".join(m["role"] + " " + m["content"] for m in messages) + "\x00"
-
-
-def parameters():
-    return {"attention.stub": np.array([[1.0]])}
-
-
-def forward(ids, weights):
-    out = np.zeros(258)
-    prev = ids[-1]
-    if len(ids) >= 5 and ids[-5] == 0:
-        out[EOS] = 4
-    else:
-        out[97 + sum(ids) % 26] = 2 * weights["attention.stub"][0, 0]
-        out[65 + prev % 26] = 1
-    return out
+def checkpoint(root, cls=LlamaConfig, *, tied=False, merges=()):
+    tokenizer = build_tokenizer(128, merges)
+    config = cls(
+        vocab_size=len(tokenizer),
+        bos_token_id=tokenizer.bos_token_id,
+        eos_token_id=tokenizer.eos_token_id,
+        hidden_size=16,
+        intermediate_size=24,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        num_key_value_heads=1,
+        max_position_embeddings=tokenizer.model_max_length,
+        tie_word_embeddings=tied,
+    )
+    with torch.random.fork_rng():
+        torch.manual_seed(2)
+        model = AutoModelForCausalLM.from_config(config)
+    # Make the random attention contribution visible in the greedy probes.
+    with torch.no_grad():
+        model.model.layers[0].self_attn.o_proj.weight.mul_(50)
+        if not tied:
+            model.lm_head.weight[32 : tokenizer.eos_token_id].zero_()
+    export_checkpoint(model, tokenizer, root)
+    return model

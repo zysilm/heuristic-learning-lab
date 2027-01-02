@@ -17,14 +17,17 @@ LIMIT = 65536
 INFERENCE = Path("workspace/inference.py")
 
 
-def legacy():
-    if INFERENCE.is_file():
-        return False
-    if Path("workspace/protocol.json").exists():
-        raise ValueError(
-            "This session is missing its inference module. Restore its snapshot."
-        )
-    return True
+def protocol_version():
+    # The immutable initial workspace selects the loader, never the submission.
+    marker = Path("workspace/protocol.json")
+    if not marker.exists() and not INFERENCE.exists():
+        return 1
+    if not marker.is_file() or not INFERENCE.is_file():
+        raise ValueError("Incomplete session. Restore the original snapshot.")
+    version = json.loads(marker.read_text()).get("version")
+    if version not in (2, 3):
+        raise ValueError("Unsupported session protocol.")
+    return version
 
 
 def check_memory():
@@ -48,15 +51,18 @@ def generate(job):
     start = time.monotonic()
     messages = json.load(sys.stdin.buffer)
     try:
-        # Load the session's original decoder before exposing submission imports.
-        # Only old snapshots without this file use the legacy chat API.
-        engine_type = None if legacy() else runpy.run_path(str(INFERENCE))["Engine"]
-        # Keep normal imports and model-relative file access inside the submission.
-        os.chdir("submission")
-        sys.path.insert(0, os.getcwd())
-        import model
+        version = protocol_version()
+        if version == 3:
+            engine = runpy.run_path(str(INFERENCE))["Engine"](Path("submission"))
+        else:
+            engine_type = (
+                runpy.run_path(str(INFERENCE))["Engine"] if version == 2 else None
+            )
+            os.chdir("submission")
+            sys.path.insert(0, os.getcwd())
+            import model
 
-        engine = engine_type(model) if engine_type else None
+            engine = engine_type(model) if engine_type else None
         if engine:
             check_memory()
         decode_start = time.monotonic()
@@ -103,7 +109,7 @@ def supervise(job):
     # The dashboard buffers WSGI responses. A short-lived watchdog survives the
     # start request, owns the model child and stops it when polling ceases.
     lease = job / "lease"
-    timeout = 120 if legacy() else 60
+    timeout = 120 if protocol_version() == 1 else 60
     with subprocess.Popen(
         [sys.executable, "-IB", SCRIPT, "generate", str(job)],
         stdin=sys.stdin.buffer,
@@ -157,7 +163,7 @@ def cleanup(job):
 
 def dispatch(path, data):
     if path == "/info":
-        return {"legacy": legacy()}
+        return {"legacy": protocol_version() < 3}
     if not isinstance(data, dict) or not re.fullmatch(
         "[a-f0-9]{32}", str(data.get("id"))
     ):
@@ -167,7 +173,7 @@ def dispatch(path, data):
         raise ValueError("Invalid working directory.")
     lease = job / "lease"
     if path == "/start":
-        legacy()  # Reject an incomplete snapshot before starting the watchdog.
+        version = protocol_version()
         messages = data.get("messages")
         if not isinstance(messages, list) or not messages:
             raise ValueError("Provide a conversation ending with a user message.")
@@ -190,9 +196,10 @@ def dispatch(path, data):
                 or not row["content"].strip()
             ):
                 raise ValueError("Invalid conversation.")
-        if not Path("submission/model.py").is_file():
+        required = "model.safetensors" if version == 3 else "model.py"
+        if not Path("submission", required).is_file():
             raise ValueError(
-                "Missing model.py. Select a round with a complete submission."
+                f"Missing {required}. Select a round with a complete submission."
             )
         if any(Path.cwd().glob(".chat-*/lease")):
             raise ValueError("Generation in progress. Try again shortly.")

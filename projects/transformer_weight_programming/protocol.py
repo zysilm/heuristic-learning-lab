@@ -12,7 +12,10 @@ def _digest(path: Path):
 
 
 def manifest(project: Path, cache: Path):
-    paths = [project / name for name in ("GOAL.md", "evaluate.py", "protocol.py")]
+    paths = [
+        project / name
+        for name in ("GOAL.md", "evaluate.py", "protocol.py", "prepare.py")
+    ]
     for directory in ("benchmarks", "evaluator", "workspace"):
         paths.extend(
             p
@@ -30,7 +33,7 @@ def manifest(project: Path, cache: Path):
     # Only the version fingerprint enters the workspace, never evaluation data.
     packed = json.dumps([files, data], sort_keys=True).encode()
     return (
-        json.dumps({"version": 2, "sha256": hashlib.sha256(packed).hexdigest()}) + "\n"
+        json.dumps({"version": 3, "sha256": hashlib.sha256(packed).hexdigest()}) + "\n"
     )
 
 

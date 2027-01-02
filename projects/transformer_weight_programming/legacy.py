@@ -37,7 +37,7 @@ def resume_previous(project: Path, argv):
     mode.add_argument("--benchmark")
     parser.parse_args(argv[2:])
     print(
-        "Legacy development scores only. Ineligible for protocol 2 acceptance.",
+        "Legacy development scores only. Ineligible for protocol 3 acceptance.",
         flush=True,
     )
     # Execute only the reviewed revision, never scripts taken from the research worktree.

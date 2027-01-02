@@ -1,7 +1,6 @@
 """Run from the project directory after setup."""
 
 import json
-import runpy
 import subprocess
 import sys
 import unittest
@@ -9,13 +8,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
+from fixture import checkpoint
+
 from benchmarks.generated import probes
 from benchmarks.runner import judge, rows, run
 from evaluate import CACHE, missing_effect, replay, targets, worker
 from workspace.inference import Engine
 
-FIXTURE = Path(__file__).with_name("fixture.py")
-PROJECT = FIXTURE.parents[1]
+PROJECT = Path(__file__).resolve().parents[1]
 
 
 class Contract(unittest.TestCase):
@@ -43,7 +43,7 @@ class Contract(unittest.TestCase):
 
     def test_offline(self):
         with TemporaryDirectory() as work:
-            Path(work, "model.py").write_text(FIXTURE.read_text())
+            checkpoint(work)
             with worker(Path(work)) as (call, stats):
                 for name in list(targets(5, None)) + ["bbh"]:
                     with self.subTest(name=name):
@@ -75,47 +75,16 @@ class Contract(unittest.TestCase):
         self.assertIn("integrated-p1", targets(2, 1))
         self.assertNotIn("integrated-p2", targets(2, 1))
 
-    def test_legacy_and_fake_attention_rejected(self):
-        fixture = FIXTURE.read_text()
-        with TemporaryDirectory() as work:
-            for source, reason in [
-                (
-                    "def chat(m):return 'ok'\ndef logprob(t):return 0",
-                    "causal inference",
-                ),
-                (
-                    fixture.replace('2 * weights["attention.stub"][0, 0]', "2"),
-                    "Zeroing",
-                ),
-                (
-                    fixture + "\ndef forward(ids,weights):return np.zeros(258)",
-                    "earlier context",
-                ),
-                (
-                    fixture + "\ndef format_chat(messages):return 'constant'",
-                    "preserve messages",
-                ),
-            ]:
-                Path(work, "model.py").write_text(source)
-                with (
-                    self.assertRaisesRegex(ValueError, reason),
-                    worker(work, formal=True),
-                ):
-                    self.fail("An invalid model was admitted")
-
     def test_shared_distribution_and_counts(self):
-        model = SimpleNamespace(**runpy.run_path(str(FIXTURE)))
-        engine = Engine(model)
-        original = engine.logprob("hello")
-        messages = [{"role": "user", "content": "Hi"}]
-        reply = "".join(engine.chat(messages))
-        self.assertEqual(len(reply), 4)
-        self.assertEqual(engine.counts["weight_bytes"], 8)
-        self.assertEqual(engine.generated_tokens, 5)
         with TemporaryDirectory() as work:
-            Path(work, "model.py").write_text(
-                FIXTURE.read_text()
-                + "\ndef logprob(t):return 0\ndef chat(m):return 'bypass'"
+            model = checkpoint(work)
+            engine = Engine(work)
+            original = engine.logprob("hello")
+            messages = [{"role": "user", "content": "Hi"}]
+            reply = "".join(engine.chat(messages))
+            self.assertTrue(reply)
+            self.assertEqual(
+                engine.counts["weight_bytes"], sum(p.nbytes for p in model.parameters())
             )
             with worker(work) as (call, stats):
                 self.assertEqual(call("chat", messages), reply)

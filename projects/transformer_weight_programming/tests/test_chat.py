@@ -10,8 +10,9 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from uuid import uuid4
+
+from fixture import checkpoint
 
 PROJECT = Path(__file__).resolve().parents[1]
 BRIDGE = PROJECT.parents[1] / "src/playground_worker.py"
@@ -56,7 +57,7 @@ class ChatContract(unittest.TestCase):
     def reply(self, messages):
         key = uuid4().hex
         self.post("/start", id=key, messages=messages)
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             response = self.post("/poll", id=key)
             if response.get("done"):
@@ -68,23 +69,9 @@ class ChatContract(unittest.TestCase):
     def test_playground_matches_snapshot(self):
         inference = self.workspace / "inference.py"
         shutil.copy(PROJECT / "workspace/inference.py", inference)
-        fixture = PROJECT / "tests/fixture.py"
-        self.model.write_text(
-            fixture.read_text()
-            + """
-calls = 0
-original = format_chat
-def format_chat(messages):
-    global calls
-    calls += 1
-    if calls > 1:
-        raise AssertionError("Reused model state across requests")
-    return original(messages)
-def chat(messages):
-    raise AssertionError("Bypassed the shared decoder")
-"""
-        )
-        self.model.with_name("inference.py").write_text("raise AssertionError()")
+        (self.workspace / "protocol.json").write_text('{"version":3}')
+        checkpoint(self.model.parent)
+        engine = runpy.run_path(str(inference))["Engine"](self.model.parent)
         self.assertFalse(self.post("/info")["legacy"])
         for messages in [
             USER,
@@ -96,14 +83,17 @@ def chat(messages):
             ],
             USER,
         ]:
-            engine = runpy.run_path(str(inference))["Engine"](
-                SimpleNamespace(**runpy.run_path(str(fixture)))
-            )
             reply = self.reply(messages)
             self.assertEqual(reply.get("text"), "".join(engine.chat(messages)), reply)
             self.assertEqual(reply["stats"]["parameters"], engine.counts["parameters"])
             self.assertEqual(reply["stats"]["context"], engine.counts["context"])
             self.assertGreater(reply["stats"]["tokens_per_second"], 0)
+
+        # No model.py fallback, even if a checkpoint entry is missing.
+        self.model.write_text("raise AssertionError()")
+        self.assertIn("seven checkpoint files", self.reply(USER)["error"])
+        self.model.with_name("model.safetensors").unlink()
+        self.post("/start", 400, id=uuid4().hex, messages=USER)
 
     def test_legacy_is_explicit(self):
         self.model.write_text(
@@ -118,8 +108,15 @@ def chat(messages):
         self.assertEqual(self.reply(USER)["text"], "legacy Hello")
         (self.workspace / "protocol.json").write_text("{}")
         self.post("/start", 400, id=uuid4().hex, messages=USER)
-        shutil.copy(PROJECT / "workspace/inference.py", self.workspace)
-        self.assertIn("error", self.reply(USER))
+        (self.workspace / "protocol.json").write_text('{"version":2}')
+        (self.workspace / "inference.py").write_text(
+            "class Engine:\n"
+            "    def __init__(self, model): self.chat = model.chat\n"
+            "    counts = dict(parameters=1, context=2)\n"
+            "    generated_tokens = 1\n"
+        )
+        self.assertTrue(self.post("/info")["legacy"])
+        self.assertEqual(self.reply(USER)["text"], "legacy Hello")
 
     @unittest.skipUnless(os.name == "posix", "process groups require POSIX")
     def test_stop_cleans_up_model_helpers(self):

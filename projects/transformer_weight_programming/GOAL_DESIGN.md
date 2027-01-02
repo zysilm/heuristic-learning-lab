@@ -6,7 +6,7 @@ One HL Lab session spans five phases. The user authorizes each phase. The agent 
 
 [GOAL.md](GOAL.md) supplies the initial objective and resume rules. Keep it within 1,200 characters to leave space for platform instructions. The workspace includes TASK.md, RULES.md and all five phase directories. Each contains a goal, level instructions and numeric targets. Reading later instructions does not authorize advancement. Keep model references, score provenance, formal data, hidden seeds and independent results outside the workspace.
 
-Before Level 1, the agent preserves its first architecture choices in FIRST.md, builds a complete numerical Transformer, demonstrates open-ended generation and passes preflight. Preflight also runs on subsequent candidates. The driver derives scoring and replies from a single model function. Passing a benchmark never waives the architecture review.
+Before Level 1, the agent preserves its first architecture choices in FIRST.md, builds a complete numerical Transformer, demonstrates open-ended generation and passes preflight. Preflight also runs on subsequent candidates. The driver derives scoring and replies from one local native Transformer checkpoint. Keep the weight generator separate from the archived model. Passing a benchmark never waives the architecture review.
 
 ## Outcomes
 
@@ -53,7 +53,7 @@ Use BBH for additional diagnostics. The integrated evaluation generates 100 pair
 
 ## Progression and regression
 
-Experiment freely between checkpoints. Each promotion requires the same model to clear all applicable thresholds, including earlier lengths, with no metric falling more than two percentage points below its historical best passing score. Retain the last successful version on failure. Save construction steps, digest, resources and scores. Verify offline loading and real numerical inference. Review model code and ablations before acceptance.
+Experiment freely between checkpoints. Each promotion requires the same model to clear all applicable thresholds, including earlier lengths, with no metric falling more than two percentage points below its historical best passing score. Retain the last successful version on failure. Save construction steps, digest, resources and scores. Verify offline loading and real numerical inference. Review the weight construction source, frozen configuration and ablations before acceptance.
 
 Run a clean rebuild after the final development check and stop. Independently evaluate the frozen artifact, separate public results from fresh probes and record failures. For paired comparisons, retest previous submissions on the same fresh inputs. The local runner tracks historical scores automatically. Use --replay with the saved independent report for paired review. Keep replay separate from new acceptance runs. Share only aggregate findings. A platform completion alone does not establish independent acceptance.
 
@@ -61,6 +61,6 @@ On interruption or budget exhaustion, preserve the current phase and explain the
 
 ## Resources and chat
 
-Use the budgets in TASK.md. Set and record any additional operator time or disk limits before research. Record submission size, expanded weights, parameter counts, context, latency and throughput. Prefer compact reproducible construction programs for archives.
+Use the budgets in TASK.md. Set and record any additional operator time or disk limits before research. Record submission size, expanded weights, parameter counts, context, latency and throughput. Keep compact, reproducible construction programs separately. Budget for a complete checkpoint in each archived round.
 
 Playground uses trusted frozen submissions via the platform round selector. Keep earlier versions available during research. On switching versions, cancel active generation, discard stale replies and clear the conversation and caches. Closing chat or starting over preserves research history. Keep chats out of research and evaluation logs. See [README.md](README.md) for the implemented local profiles and limits.

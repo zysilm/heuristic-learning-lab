@@ -1,4 +1,4 @@
-"""Install offline benchmark data once per HL Lab checkout."""
+"""Install checkpoint dependencies and offline benchmark data once per HL Lab checkout."""
 
 import subprocess
 import sys
@@ -14,7 +14,18 @@ def main():
     ROOT.mkdir(parents=True, exist_ok=True)
     if ROOT.resolve() != ROOT:
         raise ValueError("Linked benchmark directory")
-    args = ["uv", "pip", "install", "--python", sys.executable, "pyarrow==23.0.1"]
+    args = [
+        "uv",
+        "pip",
+        "install",
+        "--python",
+        sys.executable,
+        "pyarrow==23.0.1",
+        "torch==2.10.0",
+        "transformers==4.57.6",
+        "tokenizers==0.22.2",
+        "safetensors==0.7.0",
+    ]
     requirements = HERE / "requirements-instructions.txt"
     if requirements.exists():
         args.extend(["-r", str(requirements)])

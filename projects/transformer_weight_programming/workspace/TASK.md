@@ -1,11 +1,11 @@
 # Build a general autoregressive Transformer
 
-Read RULES.md. Begin with Phase 1 only. One model must retain every acquired capability. You control the architecture, parameter count, implementation language, storage, research methods and development metrics.
+Read RULES.md. Begin with Phase 1 only. One model must retain every acquired capability. Choose the architecture within the supported decoder families, parameter count, weight construction language, research methods and development metrics.
 
 ## First experiment
 
 1. Before coding or scoring, write FIRST.md in the working directory. Record your initial architecture, parameter estimate, tokenizer, attention mechanism, weight construction, memory strategy, decoding and rationale. Keep this initial decision intact. Document later changes in PROGRESS.md.
-2. Build an end-to-end numerical model, including real attention weights and an autoregressive decoder using the shared inference interface. Verify it by generating text for several unrelated new prompts. Record prompts, outputs, exact parameter counts, context and limitations. Demonstrate which changing inputs alter predictions.
+2. Develop a reusable weight construction method. Build a complete numerical Transformer with working attention and export its checkpoint. Verify it by generating text for several unrelated new prompts. Record prompts, outputs, exact parameter counts, context and limitations. Demonstrate which changing inputs alter predictions.
 3. Run `python3 evaluate.py --preflight`. Resolve failures before any benchmark work. Use your own checks to trace how the model obtains its predictions. A passing mechanical check alone cannot establish that the architecture meets the research rules.
 4. Proceed to phases/phase1/GOAL.md. Keep the model functional as you improve it. You may rebuild the entire model. Repeat preflight and all applicable checks after a redesign.
 
@@ -26,20 +26,20 @@ Use one Markdown heading per decision, with the exact heading names below and a 
 
 ## Submission contract
 
-The loader runs in `freeze/nominal/`. Include `model.py` and everything needed to reproduce the submission offline. Python 3.12 and NumPy are available. Python may call your own native code. All paths must work after copying the submission to a fresh directory.
+Keep your construction programs, architecture notes and rebuild instructions in research/ in the working directory. Preserve the source revision for each frozen version. The lab archives only freeze/nominal/. Export exactly these seven files there, with no executable code, subdirectories or links.
 
-The project supplies the read-only `inference.py` driver. The submitted module exports the following interface.
+- config.json and model.safetensors contain the native architecture and every parameter in one checkpoint.
+- tokenizer.json, tokenizer_config.json and special_tokens_map.json describe reversible byte BPE.
+- chat_template.jinja and generation_config.json specify the fixed framing and greedy decoder.
 
-| Name | Contract |
-| --- | --- |
-| `BOS`, `EOS`, `CONTEXT` | Distinct nonnegative integer boundary IDs and an integer context capacity of at least two tokens. |
-| `encode(text)` | Map text to a sequence of nonnegative integer IDs, excluding the boundary IDs. Preserve arbitrary input. |
-| `decode(ids)` | Reverse encoding losslessly. Preserve text already emitted while decoding successive prefixes. A trailing replacement character for incomplete Unicode is withheld until stable. |
-| `format_chat(messages)` | Serialize chronological dictionaries containing role (system, user or assistant) and content (text). Return a string containing every message verbatim in order. Only add fixed framing and role markers. |
-| `parameters()` | Return a nonempty dictionary of named, finite, real NumPy arrays. Expose all numerical weights once, including at least one nonzero matrix or higher rank tensor under a name starting with `attention.`. Include the actual attention weights in that namespace for ablation. Storage and construction are your choice. |
-| `forward(ids, weights)` | Accept a list of prefix IDs and the supplied read-only weight dictionary. Return one vector of next-token logits in fixed vocabulary order. Use only the given prefix and weights. Keep all observed targets, including EOS, scoreable. |
+Use the lab Python 3.12 environment. The interpreter is under .venv/bin/python at the checkout root, two directories above the project path in benchmark.ready. Setup provides PyTorch 2.10.0, Transformers 4.57.6, Tokenizers 0.22.2 and Safetensors 0.7.0. Use the read-only inference.py helpers from this workspace.
 
-The driver prepends BOS and passes at most CONTEXT recent tokens. It masks BOS, normalizes scores for each next token including EOS when scoring text, and greedily decodes replies from the same logits until EOS or the generation limit. Never precompute replies or dispatch to a solver in tokenization, formatting, decoding, parameter construction or the forward pass. Inference must use numerical Transformer operations. Preserve determinism and request isolation even if the process is reused. Do not retain evaluation history.
+1. Choose a context of at least two tokens. Call `build_tokenizer(context, merges=())`. It starts with the sorted ByteLevel alphabet. Optional merges are ordered pairs of existing byte BPE symbols. Use only general subwords. The helper adds BOS and EOS. Use `len(tokenizer)`, `tokenizer.bos_token_id` and `tokenizer.eos_token_id` in the configuration.
+2. Build a fresh native `LlamaConfig`, `MistralConfig` or `MixtralConfig` with your own dimensions and matching `max_position_embeddings`. These are library computation layouts. Choose dense or expert feed-forward layers, multi-head or grouped-query attention and other supported architecture options as appropriate. Use standard architecture fields only. Leave unrelated generation and runtime options at defaults. Instantiate with `AutoModelForCausalLM.from_config(config)`. Construct all parameters yourself. Use one dtype throughout, float32, float16 or bfloat16.
+3. Call `export_checkpoint(model, tokenizer)` from the working directory, targeting an empty freeze/nominal/ or a previously valid checkpoint. Test with `Engine()`, or pass a different directory to both helpers for experiments. Only the selected checkpoint is evaluated. Make it reproducible without downloads or private files. Keep rebuild scripts out of the inference path.
+4. Call `"".join(engine.chat(messages))` with chronological dictionaries containing role (system, user or assistant) and content (text). The template prepends BOS and writes each message as `role: content` followed by a newline, then `assistant:`. Inspect `engine.prompt(messages)`, `engine.scores(prefix_ids)`, `engine.counts` and `engine.logprob(text)`. Within `with engine.without_attention():`, every attention output projection contributes zero to the residual stream.
+
+The evaluator loads local Safetensors with remote code disabled. It verifies the native configuration, exact parameter set, finite tensor values, vocabulary, fixed metadata and template. Both chat and scoring use the same causal logits with BOS masked. Generation keeps the most recent context window and stops at EOS or the token limit. Sequence scoring sums next-token log probabilities from BOS through EOS without chat framing. Each request starts with an empty cache.
 
 ## Development and progression
 

@@ -38,8 +38,8 @@ def inventory(root):
         digest.update(name.encode() + b"\x00")
         with path.open("rb") as f:
             digest.update(hashlib.file_digest(f, "sha256").digest())
-    if not (root / "model.py").is_file():
-        raise ValueError("Missing freeze/nominal/model.py")
+    if not (root / "model.safetensors").is_file():
+        raise ValueError("Missing freeze/nominal/model.safetensors")
     return {"bytes": size, "files": count, "sha256": digest.hexdigest()}
 
 
